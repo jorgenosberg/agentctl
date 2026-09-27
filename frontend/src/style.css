@@ -1,0 +1,153 @@
+:root {
+    --bg: #18181b;
+    --panel: #1f1f23;
+    --border: #2e2e33;
+    --text: #e4e4e7;
+    --muted: #a1a1aa;
+    --accent: #3b82f6;
+    --ok: #22c55e;
+    --err: #f87171;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body, #root {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+button {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    padding: 2px 8px;
+}
+
+button:hover {
+    border-color: var(--accent);
+}
+
+.layout {
+    display: flex;
+    height: 100%;
+}
+
+.sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+}
+
+.sidebar header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.sidebar ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar li {
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+}
+
+.sidebar .name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.sidebar .meta {
+    display: flex;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 12px;
+    margin: 2px 0 6px;
+}
+
+.status.running {
+    color: var(--ok);
+}
+
+.actions {
+    display: flex;
+    gap: 6px;
+}
+
+.error {
+    color: var(--err);
+    padding: 0 12px 8px;
+    overflow-wrap: anywhere;
+}
+
+.main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    min-height: 34px;
+}
+
+.tab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-right: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.tab.active {
+    color: var(--text);
+    background: var(--panel);
+}
+
+.tab button {
+    border: none;
+    padding: 0 4px;
+}
+
+.panes {
+    flex: 1;
+    position: relative;
+    min-height: 0;
+}
+
+.terminal {
+    position: absolute;
+    inset: 0;
+    padding: 6px;
+}
+
+.empty {
+    color: var(--muted);
+    padding: 24px;
+}
