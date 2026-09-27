@@ -95,5 +95,5 @@ export function TerminalView({url, active, theme, onExit}: Props) {
         if (active) fitRef.current?.fit()
     }, [active])
 
-    return <div className="terminal" ref={ref} style={{display: active ? 'block' : 'none'}}/>
+    return <div className="terminal-pane" ref={ref} style={{display: active ? 'block' : 'none'}}/>
 }

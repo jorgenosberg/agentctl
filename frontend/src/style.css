@@ -286,10 +286,11 @@ button.danger:hover {
     background: var(--bg);
 }
 
-.terminal {
+/* Not .terminal: xterm puts that class on its own root element. */
+.terminal-pane {
     position: absolute;
     inset: 0;
-    padding: 8px 4px 4px 12px;
+    padding: 10px;
 }
 
 .empty {
