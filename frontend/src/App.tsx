@@ -1,27 +1,58 @@
-import {useCallback, useEffect, useState} from 'react'
-import {CloseTerminal, CreateWorkspace, ListSandboxes, OpenAgent, OpenShell} from '../wailsjs/go/main/App'
-import {agentsbx, sbx} from '../wailsjs/go/models'
+import {useCallback, useEffect, useMemo, useState} from 'react'
+import {
+    ArchiveWorkspace,
+    CloseTerminal,
+    CreateWorkspace,
+    ListWorkspaces,
+    OpenAgent,
+    OpenShell,
+    StopWorkspace,
+} from '../wailsjs/go/main/App'
+import {agentsbx} from '../wailsjs/go/models'
 import {NewWorkspace} from './NewWorkspace'
 import {TerminalView} from './TerminalView'
+
+type Kind = 'agent' | 'shell' | 'create'
 
 type Tab = {
     id: string
     url: string
     title: string
-    creating?: string // sandbox being created; the tab becomes its agent tab on success
+    sandbox: string
+    kind: Kind
+}
+
+type Workspace = agentsbx.Workspace
+
+const repoName = (repo: string) => repo.split('/').at(-1) ?? repo
+const label = (w: {workspace: string, branch: string}) => w.workspace || w.branch || 'default'
+
+// profile -> repo -> workspaces, sorted by name at each level.
+function group(list: Workspace[]) {
+    const profiles = new Map<string, Map<string, Workspace[]>>()
+    for (const w of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
+        const profile = w.profile || 'other'
+        const repos = profiles.get(profile) ?? new Map<string, Workspace[]>()
+        const repo = w.repo || w.name
+        repos.set(repo, [...(repos.get(repo) ?? []), w])
+        profiles.set(profile, repos)
+    }
+    return [...profiles].sort(([a], [b]) => a.localeCompare(b))
+        .map(([profile, repos]) => [profile, [...repos].sort(([a], [b]) => a.localeCompare(b))] as const)
 }
 
 export default function App() {
-    const [sandboxes, setSandboxes] = useState<sbx.Sandbox[]>([])
+    const [workspaces, setWorkspaces] = useState<Workspace[]>([])
     const [tabs, setTabs] = useState<Tab[]>([])
     const [activeId, setActiveId] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
     const [showNew, setShowNew] = useState(false)
+    const [busy, setBusy] = useState<Record<string, string>>({})
 
     const refresh = useCallback(() => {
-        ListSandboxes()
+        ListWorkspaces()
             .then((list) => {
-                setSandboxes(list ?? [])
+                setWorkspaces(list ?? [])
                 setError(null)
             })
             .catch((e) => setError(String(e)))
@@ -33,11 +64,23 @@ export default function App() {
         return () => clearInterval(t)
     }, [refresh])
 
-    const open = async (name: string, kind: 'agent' | 'shell') => {
+    const groups = useMemo(() => group(workspaces), [workspaces])
+
+    const addTab = (tab: Tab) => {
+        setTabs((prev) => [...prev, tab])
+        setActiveId(tab.id)
+    }
+
+    const open = async (w: Workspace, kind: 'agent' | 'shell') => {
+        // One agent tab per workspace; they'd all show the same tmux session.
+        const existing = kind === 'agent' && tabs.find((t) => t.sandbox === w.name && t.kind === 'agent')
+        if (existing) {
+            setActiveId(existing.id)
+            return
+        }
         try {
-            const t = await (kind === 'agent' ? OpenAgent(name) : OpenShell(name))
-            setTabs((prev) => [...prev, {id: t.id, url: t.url, title: `${name} · ${kind}`}])
-            setActiveId(t.id)
+            const t = await (kind === 'agent' ? OpenAgent(w.name) : OpenShell(w.name))
+            addTab({id: t.id, url: t.url, title: `${repoName(w.repo || w.name)}/${label(w)} · ${kind}`, sandbox: w.name, kind})
         } catch (e) {
             setError(String(e))
         }
@@ -47,8 +90,10 @@ export default function App() {
         setShowNew(false)
         try {
             const c = await CreateWorkspace(spec)
-            setTabs((prev) => [...prev, {id: c.terminal.id, url: c.terminal.url, title: `${c.sandbox} · create`, creating: c.sandbox}])
-            setActiveId(c.terminal.id)
+            addTab({
+                id: c.terminal.id, url: c.terminal.url, title: `${repoName(spec.repo)}/${label(spec)} · create`,
+                sandbox: c.sandbox, kind: 'create',
+            })
         } catch (e) {
             setError(String(e))
         }
@@ -59,9 +104,10 @@ export default function App() {
         if (code !== 0) return
         refresh()
         try {
-            const t = await OpenAgent(tab.creating!)
+            const t = await OpenAgent(tab.sandbox)
             CloseTerminal(tab.id).catch(() => {})
-            setTabs((prev) => prev.map((p) => p.id === tab.id ? {id: t.id, url: t.url, title: `${tab.creating} · agent`} : p))
+            const title = tab.title.replace(/ · create$/, ' · agent')
+            setTabs((prev) => prev.map((p) => p.id === tab.id ? {...p, id: t.id, url: t.url, title, kind: 'agent'} : p))
             setActiveId((cur) => cur === tab.id ? t.id : cur)
         } catch (e) {
             setError(String(e))
@@ -75,32 +121,75 @@ export default function App() {
         if (activeId === id) setActiveId(rest.at(-1)?.id ?? null)
     }
 
+    // The backend already closed these terminals.
+    const dropTabs = (sandbox: string) => {
+        setTabs((prev) => {
+            const rest = prev.filter((t) => t.sandbox !== sandbox)
+            setActiveId((cur) => rest.some((t) => t.id === cur) ? cur : rest.at(-1)?.id ?? null)
+            return rest
+        })
+    }
+
+    const lifecycle = async (w: Workspace, action: 'stop' | 'archive') => {
+        setBusy((b) => ({...b, [w.name]: action === 'stop' ? 'Stopping…' : 'Archiving…'}))
+        try {
+            if (action === 'stop') {
+                await StopWorkspace(w.name)
+                dropTabs(w.name)
+            } else if (await ArchiveWorkspace(w.name)) {
+                dropTabs(w.name)
+            }
+        } catch (e) {
+            setError(String(e))
+        } finally {
+            setBusy(({[w.name]: _, ...rest}) => rest)
+            refresh()
+        }
+    }
+
     return (
         <div className="layout">
             <aside className="sidebar">
                 <header>
-                    <span>Sandboxes</span>
+                    <span>Workspaces</span>
                     <div className="header-actions">
                         <button onClick={() => setShowNew(true)} title="New workspace">New</button>
                         <button onClick={refresh} title="Refresh">↻</button>
                     </div>
                 </header>
                 {error && <div className="error">{error}</div>}
-                <ul>
-                    {sandboxes.map((s) => (
-                        <li key={s.id}>
-                            <div className="name">{s.name}</div>
-                            <div className="meta">
-                                <span className={`status ${s.status}`}>{s.status}</span>
-                                <span>{s.agent}</span>
+                {groups.map(([profile, repos]) => (
+                    <section key={profile} className="profile">
+                        <h3>{profile}</h3>
+                        {repos.map(([repo, list]) => (
+                            <div key={repo} className="repo">
+                                <div className="repo-name">{repo}</div>
+                                <ul>
+                                    {list.map((w) => (
+                                        <li key={w.name} title={w.name}>
+                                            <div className="workspace">
+                                                <span className={`dot ${w.status}`} title={w.status}/>
+                                                <span className="label">{label(w)}</span>
+                                                <span className="agent">{w.agent}</span>
+                                            </div>
+                                            {busy[w.name] ? (
+                                                <div className="busy">{busy[w.name]}</div>
+                                            ) : (
+                                                <div className="actions">
+                                                    <button onClick={() => open(w, 'agent')}>Agent</button>
+                                                    <button onClick={() => open(w, 'shell')}>Shell</button>
+                                                    {w.status === 'running' &&
+                                                        <button onClick={() => lifecycle(w, 'stop')}>Stop</button>}
+                                                    <button className="danger" onClick={() => lifecycle(w, 'archive')}>Archive</button>
+                                                </div>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
-                            <div className="actions">
-                                <button onClick={() => open(s.name, 'agent')}>Agent</button>
-                                <button onClick={() => open(s.name, 'shell')}>Shell</button>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+                        ))}
+                    </section>
+                ))}
             </aside>
             <main className="main">
                 <nav className="tabs">
@@ -119,7 +208,7 @@ export default function App() {
                     {tabs.length === 0 && <div className="empty">Open an agent or shell from the sidebar.</div>}
                     {tabs.map((t) => (
                         <TerminalView key={t.id} url={t.url} active={t.id === activeId}
-                                      onExit={t.creating ? (code) => created(t, code) : undefined}/>
+                                      onExit={t.kind === 'create' ? (code) => created(t, code) : undefined}/>
                     ))}
                 </div>
             </main>

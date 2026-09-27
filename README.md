@@ -19,9 +19,13 @@ bin/agentctl new personal claude jorgenosberg/some-project -b feat/thing
 bin/agentctl ls
 bin/agentctl attach example-corp-claude-some-repo
 bin/agentctl shell example-corp-claude-some-repo
+bin/agentctl stop example-corp-claude-some-repo
+bin/agentctl rm example-corp-claude-some-repo
 ```
 
 A workspace is one sandbox with its own clone and branch, so several agents can work on the same repo. "New" in the app (or `agentctl new`) runs `agentsbx -c` in a terminal tab, where you see the clone and any 1Password prompt. When it exits 0, the tab switches to the agent.
+
+The sidebar groups workspaces by profile and repo, using the records agentsbx keeps (`agentsbx ls --json`). Stop shuts the sandbox VM down and ends its agent; the next Agent click starts the VM and a fresh agent. Archive asks first, then runs `agentsbx rm`, which deletes the sandbox, its clone, and its GitHub secret.
 
 Agents and shells run in tmux sessions inside the sandbox (`tmux -L agentctl`). Closing an agent tab detaches, and the next "Agent" click reattaches to the same conversation. Closing a shell tab kills its session.
 

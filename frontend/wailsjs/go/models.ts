@@ -20,6 +20,40 @@ export namespace agentsbx {
 	        this.branch = source["branch"];
 	    }
 	}
+	export class Workspace {
+	    name: string;
+	    status: string;
+	    profile: string;
+	    agent: string;
+	    repo: string;
+	    workspace: string;
+	    branch: string;
+	    managed: boolean;
+	    cpus: number;
+	    memory: string;
+	    created_at: string;
+	    last_used_at: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Workspace(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.status = source["status"];
+	        this.profile = source["profile"];
+	        this.agent = source["agent"];
+	        this.repo = source["repo"];
+	        this.workspace = source["workspace"];
+	        this.branch = source["branch"];
+	        this.managed = source["managed"];
+	        this.cpus = source["cpus"];
+	        this.memory = source["memory"];
+	        this.created_at = source["created_at"];
+	        this.last_used_at = source["last_used_at"];
+	    }
+	}
 
 }
 
@@ -84,37 +118,6 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.profiles = source["profiles"];
 	        this.agents = source["agents"];
-	    }
-	}
-
-}
-
-export namespace sbx {
-	
-	export class Sandbox {
-	    name: string;
-	    id: string;
-	    agent: string;
-	    status: string;
-	    cpus: number;
-	    memory: string;
-	    last_used_at: string;
-	    created_at: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new Sandbox(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.id = source["id"];
-	        this.agent = source["agent"];
-	        this.status = source["status"];
-	        this.cpus = source["cpus"];
-	        this.memory = source["memory"];
-	        this.last_used_at = source["last_used_at"];
-	        this.created_at = source["created_at"];
 	    }
 	}
 

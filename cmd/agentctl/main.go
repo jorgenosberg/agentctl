@@ -55,19 +55,36 @@ func main() {
 		newCmd,
 		&cobra.Command{
 			Use:   "ls",
-			Short: "List sandboxes",
+			Short: "List workspaces",
 			Args:  cobra.NoArgs,
 			RunE: func(cmd *cobra.Command, _ []string) error {
-				list, err := client.List(cmd.Context())
+				list, err := creator.List(cmd.Context())
 				if err != nil {
 					return err
 				}
 				w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-				fmt.Fprintln(w, "NAME\tAGENT\tSTATUS\tLAST USED")
+				fmt.Fprintln(w, "NAME\tPROFILE\tAGENT\tREPO\tBRANCH\tSTATUS\tLAST USED")
 				for _, s := range list {
-					fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", s.Name, s.Agent, s.Status, s.LastUsedAt)
+					fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.Profile, s.Agent, s.Repo, s.Branch, s.Status, s.LastUsedAt)
 				}
 				return w.Flush()
+			},
+		},
+		&cobra.Command{
+			Use:   "stop NAME",
+			Short: "Stop a workspace's sandbox; attach starts it again with a fresh agent",
+			Args:  cobra.ExactArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				return client.Stop(cmd.Context(), args[0])
+			},
+		},
+		&cobra.Command{
+			Use:   "rm NAME",
+			Short: "Archive a workspace: remove its sandbox, clone, and GitHub secret",
+			Args:  cobra.ExactArgs(1),
+			RunE: func(_ *cobra.Command, args []string) error {
+				// agentsbx rm asks for confirmation through sbx.
+				return execve([]string{creator.Bin, "rm", args[0]})
 			},
 		},
 		&cobra.Command{

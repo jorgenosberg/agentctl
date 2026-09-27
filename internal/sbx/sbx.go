@@ -10,17 +10,6 @@ import (
 	"strings"
 )
 
-type Sandbox struct {
-	Name       string `json:"name"`
-	ID         string `json:"id"`
-	Agent      string `json:"agent"`
-	Status     string `json:"status"`
-	CPUs       int    `json:"cpus"`
-	Memory     string `json:"memory"`
-	LastUsedAt string `json:"last_used_at"`
-	CreatedAt  string `json:"created_at"`
-}
-
 type Client struct {
 	Bin string
 }
@@ -29,22 +18,10 @@ func New() *Client {
 	return &Client{Bin: "sbx"}
 }
 
-func (c *Client) List(ctx context.Context) ([]Sandbox, error) {
-	out, err := c.output(ctx, "ls", "--json")
-	if err != nil {
-		return nil, err
-	}
-	// sbx may print "Starting sandboxd daemon..." before the JSON.
-	if i := bytes.IndexByte(out, '{'); i > 0 {
-		out = out[i:]
-	}
-	var resp struct {
-		Sandboxes []Sandbox `json:"sandboxes"`
-	}
-	if err := json.Unmarshal(out, &resp); err != nil {
-		return nil, fmt.Errorf("sbx ls: parse json: %w", err)
-	}
-	return resp.Sandboxes, nil
+// Stop shuts the sandbox VM down, ending its tmux sessions. sbx exec starts it again.
+func (c *Client) Stop(ctx context.Context, name string) error {
+	_, err := c.output(ctx, "stop", name)
+	return err
 }
 
 func (c *Client) output(ctx context.Context, args ...string) ([]byte, error) {

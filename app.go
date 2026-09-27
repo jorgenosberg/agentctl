@@ -4,8 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"sync"
 	"time"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
@@ -22,13 +25,13 @@ type App struct {
 	agentsbx *agentsbx.Client
 	terms    *term.Manager
 
-	mu     sync.Mutex
-	shells map[string]shell // terminal ID -> tmux session to kill on close
+	mu    sync.Mutex
+	terminals map[string]attached // terminal ID -> what it's attached to
 }
 
-type shell struct {
+type attached struct {
 	sandbox string
-	session string
+	shell   string // tmux session to kill on close; empty for agent and create terminals
 }
 
 type Terminal struct {
@@ -38,22 +41,72 @@ type Terminal struct {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	a.shells = map[string]shell{}
+	a.terminals = map[string]attached{}
 }
 
 func (a *App) shutdown(context.Context) {
 	a.mu.Lock()
-	shells := a.shells
-	a.shells = map[string]shell{}
+	all := a.terminals
+	a.terminals = map[string]attached{}
 	a.mu.Unlock()
-	for _, s := range shells {
-		a.killShell(s)
+	for _, t := range all {
+		if t.shell != "" {
+			a.killShell(t)
+		}
 	}
 	a.terms.Shutdown()
 }
 
-func (a *App) ListSandboxes() ([]sbx.Sandbox, error) {
-	return a.sbx.List(a.ctx)
+func (a *App) ListWorkspaces() ([]agentsbx.Workspace, error) {
+	return a.agentsbx.List(a.ctx)
+}
+
+// StopWorkspace closes the sandbox's terminals and stops its VM. Agent and
+// shell sessions end with it; the next Agent click starts a fresh agent.
+func (a *App) StopWorkspace(name string) error {
+	a.detach(name)
+	return a.sbx.Stop(a.ctx, name)
+}
+
+// ArchiveWorkspace asks for confirmation, then removes the sandbox, its clone,
+// and its GitHub secret. It returns false if the user cancelled.
+func (a *App) ArchiveWorkspace(name string) (bool, error) {
+	choice, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
+		Type:          runtime.WarningDialog,
+		Title:         "Archive " + name + "?",
+		Message:       "This deletes the sandbox, its clone of the repo, and its GitHub secret. Commits that aren't pushed are lost.",
+		Buttons:       []string{"Archive", "Cancel"},
+		DefaultButton: "Cancel",
+		CancelButton:  "Cancel",
+	})
+	if err != nil {
+		return false, err
+	}
+	if choice != "Archive" {
+		return false, nil
+	}
+	a.detach(name)
+	if err := a.agentsbx.Remove(a.ctx, name); err != nil {
+		return false, fmt.Errorf("archive %s: %w", name, err)
+	}
+	return true, nil
+}
+
+// detach closes the sandbox's terminals without killing tmux sessions, since
+// that would go through sbx exec and start a stopped sandbox again.
+func (a *App) detach(name string) {
+	a.mu.Lock()
+	var ids []string
+	for id, t := range a.terminals {
+		if t.sandbox == name {
+			ids = append(ids, id)
+			delete(a.terminals, id)
+		}
+	}
+	a.mu.Unlock()
+	for _, id := range ids {
+		a.terms.Close(id)
+	}
 }
 
 type WorkspaceOptions struct {
@@ -81,7 +134,7 @@ func (a *App) CreateWorkspace(spec agentsbx.Spec) (Creation, error) {
 	if err != nil {
 		return Creation{}, err
 	}
-	t, err := a.open(a.agentsbx.CreateArgs(spec))
+	t, err := a.open(attached{sandbox: name}, a.agentsbx.CreateArgs(spec))
 	if err != nil {
 		return Creation{}, err
 	}
@@ -94,44 +147,40 @@ func (a *App) OpenAgent(name string) (Terminal, error) {
 	if err != nil {
 		return Terminal{}, err
 	}
-	return a.open(a.sbx.TmuxArgs(name, agentSession, cmd...))
+	return a.open(attached{sandbox: name}, a.sbx.TmuxArgs(name, agentSession, cmd...))
 }
 
 func (a *App) OpenShell(name string) (Terminal, error) {
 	session := "shell-" + randomHex(4)
-	t, err := a.open(a.sbx.TmuxArgs(name, session, "bash"))
-	if err != nil {
-		return Terminal{}, err
-	}
-	a.mu.Lock()
-	a.shells[t.ID] = shell{sandbox: name, session: session}
-	a.mu.Unlock()
-	return t, nil
+	return a.open(attached{sandbox: name, shell: session}, a.sbx.TmuxArgs(name, session, "bash"))
 }
 
 func (a *App) CloseTerminal(id string) error {
 	a.mu.Lock()
-	s, isShell := a.shells[id]
-	delete(a.shells, id)
+	t, ok := a.terminals[id]
+	delete(a.terminals, id)
 	a.mu.Unlock()
 	err := a.terms.Close(id)
-	if isShell {
-		go a.killShell(s)
+	if ok && t.shell != "" {
+		go a.killShell(t)
 	}
 	return err
 }
 
-func (a *App) killShell(s shell) {
+func (a *App) killShell(t attached) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	a.sbx.KillTmuxSession(ctx, s.sandbox, s.session)
+	a.sbx.KillTmuxSession(ctx, t.sandbox, t.shell)
 }
 
-func (a *App) open(argv []string) (Terminal, error) {
+func (a *App) open(t attached, argv []string) (Terminal, error) {
 	s, err := a.terms.Open(argv)
 	if err != nil {
 		return Terminal{}, err
 	}
+	a.mu.Lock()
+	a.terminals[s.ID] = t
+	a.mu.Unlock()
 	return Terminal{ID: s.ID, URL: a.terms.URL(s.ID)}, nil
 }
 
