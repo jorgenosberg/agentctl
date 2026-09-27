@@ -6,6 +6,10 @@ export function CloseTerminal(arg1) {
   return window['go']['main']['App']['CloseTerminal'](arg1);
 }
 
+export function CreateWorkspace(arg1) {
+  return window['go']['main']['App']['CreateWorkspace'](arg1);
+}
+
 export function ListSandboxes() {
   return window['go']['main']['App']['ListSandboxes']();
 }
@@ -16,4 +20,8 @@ export function OpenAgent(arg1) {
 
 export function OpenShell(arg1) {
   return window['go']['main']['App']['OpenShell'](arg1);
+}
+
+export function WorkspaceOptions() {
+  return window['go']['main']['App']['WorkspaceOptions']();
 }

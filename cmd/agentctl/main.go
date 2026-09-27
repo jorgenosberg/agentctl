@@ -10,11 +10,41 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
 )
 
 func main() {
 	client := sbx.New()
+	creator := agentsbx.New()
+	var spec agentsbx.Spec
+	newCmd := &cobra.Command{
+		Use:   "new PROFILE AGENT OWNER/REPO",
+		Short: "Create a workspace sandbox with agentsbx and attach to its agent",
+		Long:  "Create a workspace sandbox with agentsbx and attach to its agent. Reattaches if it already exists.",
+		Args:  cobra.ExactArgs(3),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			spec.Profile, spec.Agent, spec.Repo = args[0], args[1], args[2]
+			name, err := creator.Name(cmd.Context(), spec)
+			if err != nil {
+				return err
+			}
+			argv := creator.CreateArgs(spec)
+			create := exec.CommandContext(cmd.Context(), argv[0], argv[1:]...)
+			create.Stdin, create.Stdout, create.Stderr = os.Stdin, os.Stdout, os.Stderr
+			if err := create.Run(); err != nil {
+				return fmt.Errorf("agentsbx: %w", err)
+			}
+			agent, err := client.AgentCommand(cmd.Context(), name)
+			if err != nil {
+				return err
+			}
+			return execve(client.TmuxArgs(name, "agent", agent...))
+		},
+	}
+	newCmd.Flags().StringVarP(&spec.Branch, "branch", "b", "", "branch to create or check out after cloning")
+	newCmd.Flags().StringVarP(&spec.Workspace, "workspace", "w", "", "workspace name (defaults to the branch name)")
+
 	root := &cobra.Command{
 		Use:           "agentctl",
 		Short:         "Run AI agent sessions in Docker Sandboxes",
@@ -22,6 +52,7 @@ func main() {
 		SilenceErrors: true,
 	}
 	root.AddCommand(
+		newCmd,
 		&cobra.Command{
 			Use:   "ls",
 			Short: "List sandboxes",

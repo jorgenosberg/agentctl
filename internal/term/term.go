@@ -130,9 +130,10 @@ type Session struct {
 	pty  *os.File
 	done chan struct{}
 
-	mu  sync.Mutex
-	buf []byte
-	sub chan []byte
+	mu   sync.Mutex
+	buf  []byte
+	sub  chan []byte
+	exit int
 }
 
 func (s *Session) pump() {
@@ -163,6 +164,7 @@ func (s *Session) pump() {
 	}
 	s.cmd.Wait()
 	s.mu.Lock()
+	s.exit = s.cmd.ProcessState.ExitCode()
 	if s.sub != nil {
 		close(s.sub)
 		s.sub = nil
@@ -201,6 +203,10 @@ func (s *Session) attach(ctx context.Context, conn *websocket.Conn) {
 			if !ok {
 				select {
 				case <-s.done:
+					s.mu.Lock()
+					msg, _ := json.Marshal(control{Type: "exit", Code: s.exit})
+					s.mu.Unlock()
+					conn.Write(ctx, websocket.MessageText, msg)
 					conn.Close(websocket.StatusNormalClosure, "process exited")
 				default:
 					conn.Close(websocket.StatusGoingAway, "detached")
@@ -217,10 +223,12 @@ func (s *Session) attach(ctx context.Context, conn *websocket.Conn) {
 	}
 }
 
+// control is a JSON text frame: resize from the client, exit from the server.
 type control struct {
 	Type string `json:"type"`
-	Cols uint16 `json:"cols"`
-	Rows uint16 `json:"rows"`
+	Cols uint16 `json:"cols,omitempty"`
+	Rows uint16 `json:"rows,omitempty"`
+	Code int    `json:"code"`
 }
 
 // readInput forwards binary frames to the PTY and handles JSON text frames as control messages.

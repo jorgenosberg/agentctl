@@ -7,11 +7,14 @@ import '@xterm/xterm/css/xterm.css'
 type Props = {
     url: string
     active: boolean
+    onExit?: (code: number) => void
 }
 
-export function TerminalView({url, active}: Props) {
+export function TerminalView({url, active, onExit}: Props) {
     const ref = useRef<HTMLDivElement>(null)
     const fitRef = useRef<FitAddon | null>(null)
+    const onExitRef = useRef(onExit)
+    onExitRef.current = onExit
 
     useEffect(() => {
         const el = ref.current!
@@ -47,7 +50,14 @@ export function TerminalView({url, active}: Props) {
                 fit.fit()
                 sendSize()
             }
-            ws.onmessage = (e) => term.write(new Uint8Array(e.data as ArrayBuffer))
+            ws.onmessage = (e) => {
+                if (typeof e.data === 'string') {
+                    const msg = JSON.parse(e.data)
+                    if (msg.type === 'exit') onExitRef.current?.(msg.code)
+                    return
+                }
+                term.write(new Uint8Array(e.data as ArrayBuffer))
+            }
             ws.onclose = (e) => term.write(`\r\n\x1b[2m[${e.reason || 'disconnected'} (code ${e.code})]\x1b[0m\r\n`)
         }, 0)
 

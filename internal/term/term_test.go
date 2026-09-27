@@ -21,7 +21,7 @@ func TestExitedSessionClosesOnAttach(t *testing.T) {
 	}
 	defer m.Shutdown()
 
-	s, err := m.Open([]string{"echo", "bye"})
+	s, err := m.Open([]string{"sh", "-c", "echo bye; exit 3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,13 +33,20 @@ func TestExitedSessionClosesOnAttach(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.CloseNow()
+	var exit string
 	for {
-		_, _, err := conn.Read(ctx)
+		typ, data, err := conn.Read(ctx)
 		if err == nil {
+			if typ == websocket.MessageText {
+				exit = string(data)
+			}
 			continue
 		}
 		if websocket.CloseStatus(err) != websocket.StatusNormalClosure {
 			t.Fatalf("want normal closure after exit, got %v", err)
+		}
+		if exit != `{"type":"exit","code":3}` {
+			t.Fatalf("exit frame: got %q", exit)
 		}
 		return
 	}

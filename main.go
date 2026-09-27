@@ -8,6 +8,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 
+	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
 	"github.com/jorgenosberg/agentctl/internal/shellenv"
 	"github.com/jorgenosberg/agentctl/internal/term"
@@ -24,7 +25,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("terminal server: %v", err)
 	}
-	app := &App{sbx: sbx.New(), terms: terms}
+	app := &App{sbx: sbx.New(), agentsbx: agentsbx.New(), terms: terms}
 
 	err = wails.Run(&options.App{
 		Title:            "agentctl",

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
 	"github.com/jorgenosberg/agentctl/internal/term"
 )
@@ -16,9 +17,10 @@ const agentSession = "agent"
 
 // App holds the methods bound to the frontend.
 type App struct {
-	ctx   context.Context
-	sbx   *sbx.Client
-	terms *term.Manager
+	ctx      context.Context
+	sbx      *sbx.Client
+	agentsbx *agentsbx.Client
+	terms    *term.Manager
 
 	mu     sync.Mutex
 	shells map[string]shell // terminal ID -> tmux session to kill on close
@@ -52,6 +54,38 @@ func (a *App) shutdown(context.Context) {
 
 func (a *App) ListSandboxes() ([]sbx.Sandbox, error) {
 	return a.sbx.List(a.ctx)
+}
+
+type WorkspaceOptions struct {
+	Profiles []string `json:"profiles"`
+	Agents   []string `json:"agents"`
+}
+
+func (a *App) WorkspaceOptions() (WorkspaceOptions, error) {
+	profiles, err := a.agentsbx.Profiles()
+	if err != nil {
+		return WorkspaceOptions{}, err
+	}
+	return WorkspaceOptions{Profiles: profiles, Agents: agentsbx.Agents}, nil
+}
+
+type Creation struct {
+	Sandbox  string   `json:"sandbox"`
+	Terminal Terminal `json:"terminal"`
+}
+
+// CreateWorkspace runs agentsbx in a terminal so its progress and any prompts
+// are visible. The UI opens the agent once the terminal exits with code 0.
+func (a *App) CreateWorkspace(spec agentsbx.Spec) (Creation, error) {
+	name, err := a.agentsbx.Name(a.ctx, spec)
+	if err != nil {
+		return Creation{}, err
+	}
+	t, err := a.open(a.agentsbx.CreateArgs(spec))
+	if err != nil {
+		return Creation{}, err
+	}
+	return Creation{Sandbox: name, Terminal: t}, nil
 }
 
 // OpenAgent attaches to the sandbox's agent, starting it if it isn't running.

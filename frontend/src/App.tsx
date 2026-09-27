@@ -1,12 +1,14 @@
 import {useCallback, useEffect, useState} from 'react'
-import {CloseTerminal, ListSandboxes, OpenAgent, OpenShell} from '../wailsjs/go/main/App'
-import {sbx} from '../wailsjs/go/models'
+import {CloseTerminal, CreateWorkspace, ListSandboxes, OpenAgent, OpenShell} from '../wailsjs/go/main/App'
+import {agentsbx, sbx} from '../wailsjs/go/models'
+import {NewWorkspace} from './NewWorkspace'
 import {TerminalView} from './TerminalView'
 
 type Tab = {
     id: string
     url: string
     title: string
+    creating?: string // sandbox being created; the tab becomes its agent tab on success
 }
 
 export default function App() {
@@ -14,6 +16,7 @@ export default function App() {
     const [tabs, setTabs] = useState<Tab[]>([])
     const [activeId, setActiveId] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
+    const [showNew, setShowNew] = useState(false)
 
     const refresh = useCallback(() => {
         ListSandboxes()
@@ -40,6 +43,31 @@ export default function App() {
         }
     }
 
+    const create = async (spec: agentsbx.Spec) => {
+        setShowNew(false)
+        try {
+            const c = await CreateWorkspace(spec)
+            setTabs((prev) => [...prev, {id: c.terminal.id, url: c.terminal.url, title: `${c.sandbox} · create`, creating: c.sandbox}])
+            setActiveId(c.terminal.id)
+        } catch (e) {
+            setError(String(e))
+        }
+    }
+
+    // On failure the create tab stays open so the agentsbx output is readable.
+    const created = async (tab: Tab, code: number) => {
+        if (code !== 0) return
+        refresh()
+        try {
+            const t = await OpenAgent(tab.creating!)
+            CloseTerminal(tab.id).catch(() => {})
+            setTabs((prev) => prev.map((p) => p.id === tab.id ? {id: t.id, url: t.url, title: `${tab.creating} · agent`} : p))
+            setActiveId((cur) => cur === tab.id ? t.id : cur)
+        } catch (e) {
+            setError(String(e))
+        }
+    }
+
     const close = (id: string) => {
         CloseTerminal(id).catch(() => {})
         const rest = tabs.filter((t) => t.id !== id)
@@ -52,7 +80,10 @@ export default function App() {
             <aside className="sidebar">
                 <header>
                     <span>Sandboxes</span>
-                    <button onClick={refresh} title="Refresh">↻</button>
+                    <div className="header-actions">
+                        <button onClick={() => setShowNew(true)} title="New workspace">New</button>
+                        <button onClick={refresh} title="Refresh">↻</button>
+                    </div>
                 </header>
                 {error && <div className="error">{error}</div>}
                 <ul>
@@ -87,10 +118,12 @@ export default function App() {
                 <div className="panes">
                     {tabs.length === 0 && <div className="empty">Open an agent or shell from the sidebar.</div>}
                     {tabs.map((t) => (
-                        <TerminalView key={t.id} url={t.url} active={t.id === activeId}/>
+                        <TerminalView key={t.id} url={t.url} active={t.id === activeId}
+                                      onExit={t.creating ? (code) => created(t, code) : undefined}/>
                     ))}
                 </div>
             </main>
+            {showNew && <NewWorkspace onCreate={create} onCancel={() => setShowNew(false)}/>}
         </div>
     )
 }
