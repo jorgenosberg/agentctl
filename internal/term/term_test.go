@@ -2,12 +2,48 @@ package term
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 )
+
+func originOpts(origin string) *websocket.DialOptions {
+	return &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {origin}}}
+}
+
+func TestExitedSessionClosesOnAttach(t *testing.T) {
+	m, err := Listen()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Shutdown()
+
+	s, err := m.Open([]string{"echo", "bye"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-s.done
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, m.URL(s.ID), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	for {
+		_, _, err := conn.Read(ctx)
+		if err == nil {
+			continue
+		}
+		if websocket.CloseStatus(err) != websocket.StatusNormalClosure {
+			t.Fatalf("want normal closure after exit, got %v", err)
+		}
+		return
+	}
+}
 
 func TestSessionOverWebSocket(t *testing.T) {
 	m, err := Listen()
@@ -27,7 +63,11 @@ func TestSessionOverWebSocket(t *testing.T) {
 		t.Fatal("dial with wrong token succeeded")
 	}
 
-	conn, _, err := websocket.Dial(ctx, m.URL(s.ID), nil)
+	if _, _, err := websocket.Dial(ctx, m.URL(s.ID), originOpts("https://evil.example")); err == nil {
+		t.Fatal("dial from foreign origin succeeded")
+	}
+
+	conn, _, err := websocket.Dial(ctx, m.URL(s.ID), originOpts("wails://wails.localhost:34115"))
 	if err != nil {
 		t.Fatal(err)
 	}

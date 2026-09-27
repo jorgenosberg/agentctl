@@ -25,20 +25,24 @@ export function TerminalView({url, active}: Props) {
         term.loadAddon(fit)
         term.open(el)
 
-        const ws = new WebSocket(url)
-        ws.binaryType = 'arraybuffer'
+        let ws: WebSocket | null = null
         const enc = new TextEncoder()
         const send = (data: string | Uint8Array) => {
-            if (ws.readyState === WebSocket.OPEN) ws.send(data)
+            if (ws?.readyState === WebSocket.OPEN) ws.send(data)
         }
         const sendSize = () => send(JSON.stringify({type: 'resize', cols: term.cols, rows: term.rows}))
 
-        ws.onopen = () => {
-            fit.fit()
-            sendSize()
-        }
-        ws.onmessage = (e) => term.write(new Uint8Array(e.data as ArrayBuffer))
-        ws.onclose = (e) => term.write(`\r\n\x1b[2m[${e.reason || 'disconnected'}]\x1b[0m\r\n`)
+        // Deferred so StrictMode's mount/unmount/mount doesn't open two sockets that race on the server.
+        const connectTimer = setTimeout(() => {
+            ws = new WebSocket(url)
+            ws.binaryType = 'arraybuffer'
+            ws.onopen = () => {
+                fit.fit()
+                sendSize()
+            }
+            ws.onmessage = (e) => term.write(new Uint8Array(e.data as ArrayBuffer))
+            ws.onclose = (e) => term.write(`\r\n\x1b[2m[${e.reason || 'disconnected'} (code ${e.code})]\x1b[0m\r\n`)
+        }, 0)
 
         const subs = [
             term.onData((d) => send(enc.encode(d))),
@@ -53,9 +57,10 @@ export function TerminalView({url, active}: Props) {
         ro.observe(el)
 
         return () => {
+            clearTimeout(connectTimer)
             ro.disconnect()
             subs.forEach((s) => s.dispose())
-            ws.close()
+            ws?.close()
             term.dispose()
             fitRef.current = null
         }

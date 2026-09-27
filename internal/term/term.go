@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -110,11 +111,12 @@ func (m *Manager) serveWS(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// wails://wails in the built app, localhost in `wails dev`.
+	// wails://wails in the built app, wails://wails.localhost:<port> in `wails dev`.
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		OriginPatterns: []string{"wails", "localhost:*", "127.0.0.1:*"},
+		OriginPatterns: []string{"wails", "wails.localhost:*"},
 	})
 	if err != nil {
+		log.Printf("term: accept %s (Origin %q): %v", s.ID, r.Header.Get("Origin"), err)
 		return
 	}
 	s.attach(r.Context(), conn)
@@ -165,8 +167,9 @@ func (s *Session) pump() {
 		close(s.sub)
 		s.sub = nil
 	}
-	s.mu.Unlock()
+	// Under the lock so attach can't subscribe after the final close.
 	close(s.done)
+	s.mu.Unlock()
 }
 
 // attach serves one client, replacing any existing one.
@@ -176,8 +179,13 @@ func (s *Session) attach(ctx context.Context, conn *websocket.Conn) {
 	if s.sub != nil {
 		close(s.sub)
 	}
-	s.sub = sub
 	backlog := append([]byte(nil), s.buf...)
+	select {
+	case <-s.done:
+		close(sub)
+	default:
+		s.sub = sub
+	}
 	s.mu.Unlock()
 
 	ctx, cancel := context.WithCancel(ctx)
