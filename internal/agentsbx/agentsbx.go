@@ -1,4 +1,4 @@
-// Package agentsbx wraps the agentsbx script, which owns the kits, profiles,
+// Package agentsbx wraps the agentsbx CLI, which owns the kits, profiles,
 // and token commands used to create sandboxes.
 package agentsbx
 
@@ -7,12 +7,10 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
-	"path/filepath"
-	"slices"
 	"strings"
 )
 
-// Agents are the agents bin/agentsbx has a workload for.
+// Agents are the agents agentsbx has a workload for.
 var Agents = []string{"claude", "codex"}
 
 type Spec struct {
@@ -31,26 +29,13 @@ func New() *Client {
 	return &Client{Bin: "agentsbx"}
 }
 
-// Profiles lists profiles/*.env next to the resolved script.
+// Profiles lists the profiles agentsbx knows.
 func (c *Client) Profiles() ([]string, error) {
-	bin, err := exec.LookPath(c.Bin)
+	out, err := exec.Command(c.Bin, "profiles").Output()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s profiles: %w", c.Bin, err)
 	}
-	bin, err = filepath.EvalSymlinks(bin)
-	if err != nil {
-		return nil, err
-	}
-	files, err := filepath.Glob(filepath.Join(filepath.Dir(bin), "..", "profiles", "*.env"))
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, f := range files {
-		names = append(names, strings.TrimSuffix(filepath.Base(f), ".env"))
-	}
-	slices.Sort(names)
-	return names, nil
+	return strings.Fields(string(out)), nil
 }
 
 // Name returns the sandbox name agentsbx uses for s.
