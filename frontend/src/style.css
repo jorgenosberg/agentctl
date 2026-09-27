@@ -1,12 +1,20 @@
+/* Fallback until themes.ts applies the chosen theme (Dracula). */
 :root {
-    --bg: #18181b;
-    --panel: #1f1f23;
-    --border: #2e2e33;
-    --text: #e4e4e7;
-    --muted: #a1a1aa;
-    --accent: #3b82f6;
-    --ok: #22c55e;
-    --err: #f87171;
+    --bg: #282a36;
+    --panel: #21222c;
+    --bar: #191a21;
+    --border: #191a21;
+    --text: #f8f8f2;
+    --muted: #6272a4;
+    --accent: #bd93f9;
+    --mark: #ff79c6;
+    --hover: #44475a75;
+    --active: #44475a;
+    --primary: #bd93f9;
+    --primary-text: #282a36;
+    --ok: #50fa7b;
+    --err: #ff5555;
+    --titlebar: 44px;
     color-scheme: dark;
 }
 
@@ -23,26 +31,72 @@ body {
     background: var(--bg);
     color: var(--text);
     font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--muted) 30%, transparent);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
 }
 
 button {
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 5px;
     color: var(--text);
     cursor: pointer;
     font: inherit;
     padding: 2px 8px;
+    --wails-draggable: no-drag;
 }
 
 button:hover {
+    background: var(--hover);
     border-color: var(--accent);
+}
+
+button:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+button.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-text);
+}
+
+button.primary:hover {
+    filter: brightness(1.08);
+}
+
+button.danger:hover {
+    border-color: var(--err);
+    color: var(--err);
 }
 
 .layout {
     display: flex;
     height: 100%;
 }
+
+/* Sidebar */
 
 .sidebar {
     width: 260px;
@@ -52,18 +106,28 @@ button:hover {
     overflow-y: auto;
 }
 
+/* Title bar is hidden; this row sits beside the traffic lights and drags the window. */
 .sidebar header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     align-items: center;
-    padding: 10px 12px;
-    color: var(--muted);
-    font-weight: 600;
+    height: var(--titlebar);
+    padding: 0 12px 0 80px;
+    background: var(--panel);
+    --wails-draggable: drag;
+}
+
+.header-actions {
+    display: flex;
+    gap: 6px;
 }
 
 .sidebar .profile h3 {
     margin: 0;
-    padding: 10px 12px 4px;
+    padding: 12px 12px 4px;
     color: var(--muted);
     font-size: 11px;
     font-weight: 600;
@@ -80,11 +144,20 @@ button:hover {
 .sidebar ul {
     list-style: none;
     margin: 0;
-    padding: 0 0 4px;
+    padding: 0 6px 4px;
 }
 
 .sidebar li {
-    padding: 6px 12px 6px 20px;
+    padding: 6px 8px 6px 14px;
+    border-radius: 6px;
+}
+
+.sidebar li:hover {
+    background: var(--hover);
+}
+
+.sidebar li.selected {
+    background: var(--active);
 }
 
 .workspace {
@@ -119,27 +192,35 @@ button:hover {
     background: var(--ok);
 }
 
+.actions {
+    display: flex;
+    gap: 6px;
+}
+
+.actions button {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.actions button:hover {
+    color: var(--text);
+}
+
 .busy {
     color: var(--muted);
     font-size: 12px;
     padding: 3px 0;
 }
 
-button.danger:hover {
-    border-color: var(--err);
-    color: var(--err);
-}
-
-.actions {
-    display: flex;
-    gap: 6px;
-}
-
 .error {
     color: var(--err);
     padding: 0 12px 8px;
     overflow-wrap: anywhere;
+    user-select: text;
+    -webkit-user-select: text;
 }
+
+/* Tabs and terminals */
 
 .main {
     flex: 1;
@@ -150,42 +231,65 @@ button.danger:hover {
 
 .tabs {
     display: flex;
+    flex-shrink: 0;
+    height: var(--titlebar);
+    background: var(--bar);
     border-bottom: 1px solid var(--border);
     overflow-x: auto;
-    min-height: 34px;
+    --wails-draggable: drag;
+}
+
+.tabs::-webkit-scrollbar {
+    display: none;
 }
 
 .tab {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 10px;
+    padding: 0 8px 0 14px;
     border-right: 1px solid var(--border);
+    border-top: 2px solid transparent;
     color: var(--muted);
     cursor: pointer;
     white-space: nowrap;
+    --wails-draggable: no-drag;
 }
 
+.tab:hover {
+    color: var(--text);
+}
+
+/* The active tab runs into the terminal below it. */
 .tab.active {
     color: var(--text);
-    background: var(--panel);
+    background: var(--bg);
+    border-top-color: var(--mark);
+    margin-bottom: -1px;
 }
 
 .tab button {
     border: none;
-    padding: 0 4px;
+    border-radius: 4px;
+    padding: 0 5px;
+    color: var(--muted);
+}
+
+.tab button:hover {
+    color: var(--text);
 }
 
 .panes {
     flex: 1;
     position: relative;
     min-height: 0;
+    background: var(--bg);
 }
 
 .terminal {
     position: absolute;
     inset: 0;
-    padding: 6px;
+    padding: 8px 4px 4px 12px;
 }
 
 .empty {
@@ -193,25 +297,12 @@ button.danger:hover {
     padding: 24px;
 }
 
-.header-actions {
-    display: flex;
-    gap: 6px;
-}
-
-button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-}
-
-button:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
+/* Modals */
 
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    background: rgb(0 0 0 / 50%);
+    background: rgb(0 0 0 / 40%);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -221,7 +312,8 @@ button:disabled {
     width: 380px;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
+    box-shadow: 0 12px 40px rgb(0 0 0 / 30%);
     padding: 16px;
     display: flex;
     flex-direction: column;
@@ -248,10 +340,15 @@ button:disabled {
 .modal input, .modal select {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 5px;
     color: var(--text);
     font: 13px -apple-system, BlinkMacSystemFont, sans-serif;
     padding: 5px 8px;
+}
+
+.modal input {
+    user-select: text;
+    -webkit-user-select: text;
 }
 
 .modal input:focus, .modal select:focus {
@@ -264,4 +361,24 @@ button:disabled {
     justify-content: flex-end;
     gap: 8px;
     margin-top: 4px;
+}
+
+.segmented {
+    display: flex;
+    padding: 2px;
+    gap: 2px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+.segmented button {
+    flex: 1;
+    border: none;
+    color: var(--muted);
+}
+
+.segmented button.selected {
+    background: var(--active);
+    color: var(--text);
 }

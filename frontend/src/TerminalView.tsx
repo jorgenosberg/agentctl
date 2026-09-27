@@ -1,5 +1,5 @@
 import {useEffect, useRef} from 'react'
-import {Terminal} from '@xterm/xterm'
+import {ITheme, Terminal} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
 import {WebglAddon} from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
@@ -7,12 +7,14 @@ import '@xterm/xterm/css/xterm.css'
 type Props = {
     url: string
     active: boolean
+    theme: ITheme
     onExit?: (code: number) => void
 }
 
-export function TerminalView({url, active, onExit}: Props) {
+export function TerminalView({url, active, theme, onExit}: Props) {
     const ref = useRef<HTMLDivElement>(null)
     const fitRef = useRef<FitAddon | null>(null)
+    const termRef = useRef<Terminal | null>(null)
     const onExitRef = useRef(onExit)
     onExitRef.current = onExit
 
@@ -24,8 +26,9 @@ export function TerminalView({url, active, onExit}: Props) {
             cursorBlink: true,
             // tmux has mouse mode on; Option-drag still selects text.
             macOptionClickForcesSelection: true,
-            theme: {background: '#18181b'},
+            theme,
         })
+        termRef.current = term
         const fit = new FitAddon()
         fitRef.current = fit
         term.loadAddon(fit)
@@ -80,8 +83,13 @@ export function TerminalView({url, active, onExit}: Props) {
             ws?.close()
             term.dispose()
             fitRef.current = null
+            termRef.current = null
         }
     }, [url])
+
+    useEffect(() => {
+        if (termRef.current) termRef.current.options.theme = theme
+    }, [theme])
 
     useEffect(() => {
         if (active) fitRef.current?.fit()

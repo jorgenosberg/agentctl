@@ -25,7 +25,7 @@ type App struct {
 	agentsbx *agentsbx.Client
 	terms    *term.Manager
 
-	mu    sync.Mutex
+	mu        sync.Mutex
 	terminals map[string]attached // terminal ID -> what it's attached to
 }
 

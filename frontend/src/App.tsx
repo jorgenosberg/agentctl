@@ -11,6 +11,8 @@ import {
 import {agentsbx} from '../wailsjs/go/models'
 import {NewWorkspace} from './NewWorkspace'
 import {TerminalView} from './TerminalView'
+import {Appearance} from './Appearance'
+import {useTheme} from './themes'
 
 type Kind = 'agent' | 'shell' | 'create'
 
@@ -48,6 +50,8 @@ export default function App() {
     const [error, setError] = useState<string | null>(null)
     const [showNew, setShowNew] = useState(false)
     const [busy, setBusy] = useState<Record<string, string>>({})
+    const [showAppearance, setShowAppearance] = useState(false)
+    const {theme, settings, setSettings} = useTheme()
 
     const refresh = useCallback(() => {
         ListWorkspaces()
@@ -65,6 +69,7 @@ export default function App() {
     }, [refresh])
 
     const groups = useMemo(() => group(workspaces), [workspaces])
+    const activeSandbox = tabs.find((t) => t.id === activeId)?.sandbox
 
     const addTab = (tab: Tab) => {
         setTabs((prev) => [...prev, tab])
@@ -151,10 +156,10 @@ export default function App() {
         <div className="layout">
             <aside className="sidebar">
                 <header>
-                    <span>Workspaces</span>
                     <div className="header-actions">
                         <button onClick={() => setShowNew(true)} title="New workspace">New</button>
                         <button onClick={refresh} title="Refresh">↻</button>
+                        <button onClick={() => setShowAppearance(true)} title="Appearance">◐</button>
                     </div>
                 </header>
                 {error && <div className="error">{error}</div>}
@@ -166,7 +171,7 @@ export default function App() {
                                 <div className="repo-name">{repo}</div>
                                 <ul>
                                     {list.map((w) => (
-                                        <li key={w.name} title={w.name}>
+                                        <li key={w.name} title={w.name} className={w.name === activeSandbox ? 'selected' : ''}>
                                             <div className="workspace">
                                                 <span className={`dot ${w.status}`} title={w.status}/>
                                                 <span className="label">{label(w)}</span>
@@ -207,12 +212,14 @@ export default function App() {
                 <div className="panes">
                     {tabs.length === 0 && <div className="empty">Open an agent or shell from the sidebar.</div>}
                     {tabs.map((t) => (
-                        <TerminalView key={t.id} url={t.url} active={t.id === activeId}
+                        <TerminalView key={t.id} url={t.url} active={t.id === activeId} theme={theme.terminal}
                                       onExit={t.kind === 'create' ? (code) => created(t, code) : undefined}/>
                     ))}
                 </div>
             </main>
             {showNew && <NewWorkspace onCreate={create} onCancel={() => setShowNew(false)}/>}
+            {showAppearance &&
+                <Appearance settings={settings} onChange={setSettings} onClose={() => setShowAppearance(false)}/>}
         </div>
     )
 }

@@ -7,6 +7,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
@@ -32,7 +33,8 @@ func main() {
 		Width:            1280,
 		Height:           820,
 		AssetServer:      &assetserver.Options{Assets: assets},
-		BackgroundColour: &options.RGBA{R: 24, G: 24, B: 27, A: 1},
+		BackgroundColour: &options.RGBA{R: 40, G: 42, B: 54, A: 255}, // Dracula until the frontend applies the theme
+		Mac:              &mac.Options{TitleBar: mac.TitleBarHiddenInset()},
 		OnStartup:        app.startup,
 		OnShutdown:       app.shutdown,
 		Bind:             []any{app},
