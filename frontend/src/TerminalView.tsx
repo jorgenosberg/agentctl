@@ -18,6 +18,8 @@ export function TerminalView({url, active}: Props) {
             fontFamily: 'Menlo, Monaco, monospace',
             fontSize: 13,
             cursorBlink: true,
+            // tmux has mouse mode on; Option-drag still selects text.
+            macOptionClickForcesSelection: true,
             theme: {background: '#18181b'},
         })
         const fit = new FitAddon()

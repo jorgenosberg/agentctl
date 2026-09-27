@@ -41,10 +41,15 @@ func main() {
 		},
 		&cobra.Command{
 			Use:   "attach NAME [-- AGENT_ARGS...]",
-			Short: "Start or reattach a sandbox's agent",
+			Short: "Attach to a sandbox's agent, starting it if needed",
+			Long:  "Attach to the agent's tmux session in the sandbox. AGENT_ARGS only apply when the session is created.",
 			Args:  cobra.MinimumNArgs(1),
-			RunE: func(_ *cobra.Command, args []string) error {
-				return execve(client.RunArgs(args[0], args[1:]...))
+			RunE: func(cmd *cobra.Command, args []string) error {
+				agent, err := client.AgentCommand(cmd.Context(), args[0])
+				if err != nil {
+					return err
+				}
+				return execve(client.TmuxArgs(args[0], "agent", append(agent, args[1:]...)...))
 			},
 		},
 		&cobra.Command{
