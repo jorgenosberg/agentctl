@@ -1,6 +1,7 @@
 import {useEffect, useRef} from 'react'
 import {Terminal} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
+import {WebglAddon} from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 
 type Props = {
@@ -15,8 +16,8 @@ export function TerminalView({url, active}: Props) {
     useEffect(() => {
         const el = ref.current!
         const term = new Terminal({
-            fontFamily: 'Menlo, Monaco, monospace',
-            fontSize: 13,
+            fontFamily: '"JetBrainsMono Nerd Font", "JetBrains Mono", Menlo, monospace',
+            fontSize: 12,
             cursorBlink: true,
             // tmux has mouse mode on; Option-drag still selects text.
             macOptionClickForcesSelection: true,
@@ -26,6 +27,10 @@ export function TerminalView({url, active}: Props) {
         fitRef.current = fit
         term.loadAddon(fit)
         term.open(el)
+        // WebGL draws block and box characters itself (customGlyphs), so they tile without gaps.
+        const webgl = new WebglAddon()
+        webgl.onContextLoss(() => webgl.dispose())
+        term.loadAddon(webgl)
 
         let ws: WebSocket | null = null
         const enc = new TextEncoder()
