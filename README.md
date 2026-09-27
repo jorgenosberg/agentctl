@@ -4,7 +4,7 @@ Desktop app and CLI for running AI agent sessions in Docker Sandboxes (`sbx`) mi
 
 ## Requirements
 
-- Go 1.25+, Node 24+
+- Go 1.25+, Bun 1.4+
 - `sbx` on your login shell's PATH
 - Wails v2 CLI: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.14.0`
 
