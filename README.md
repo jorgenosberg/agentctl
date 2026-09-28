@@ -5,7 +5,7 @@ Desktop app and CLI for running AI agent sessions in Docker Sandboxes (`sbx`) mi
 ## Requirements
 
 - Go 1.25+, Bun 1.4+
-- `sbx` and `agentsbx` on your login shell's PATH
+- `sbx`, `agentsbx`, and `agentcfg` on your login shell's PATH
 - Wails v2 CLI: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.14.0`
 
 ## Use
@@ -19,6 +19,7 @@ bin/agentctl new personal claude jorgenosberg/some-project -b feat/thing
 bin/agentctl ls
 bin/agentctl attach example-corp-claude-some-repo
 bin/agentctl shell example-corp-claude-some-repo
+bin/agentctl skills example-corp-claude-some-repo
 bin/agentctl stop example-corp-claude-some-repo
 bin/agentctl rm example-corp-claude-some-repo
 ```
@@ -26,6 +27,8 @@ bin/agentctl rm example-corp-claude-some-repo
 A workspace is one sandbox with its own clone and branch, so several agents can work on the same repo. "New" in the app (or `agentctl new`) runs `agentsbx -c` in a terminal tab, where you see the clone and any 1Password prompt. When it exits 0, the tab switches to the agent.
 
 The sidebar groups workspaces by profile and repo, using the records agentsbx keeps (`agentsbx ls --json`). Stop shuts the sandbox VM down and ends its agent; the next Agent click starts the VM and a fresh agent. Archive asks first, then runs `agentsbx rm`, which deletes the sandbox, its clone, and its GitHub secret.
+
+After a create, agentctl copies in the skills that agentcfg enables for the agent's target (the `claude` or `codex` target in `agentcfg status`). They go to the same path under the sandbox's home as on the host, e.g. `~/.claude/skills`. The Skills button (or `agentctl skills`) copies them again. Each copy replaces the last one and removes skills that have been disabled since. Skills the agent added itself are left alone. The sbx shared skills store stays off (`agentsbx harden`).
 
 Agents and shells run in tmux sessions inside the sandbox (`tmux -L agentctl`). Closing an agent tab detaches, and the next "Agent" click reattaches to the same conversation. Closing a shell tab kills its session.
 
@@ -36,6 +39,7 @@ Agents and shells run in tmux sessions inside the sandbox (`tmux -L agentctl`). 
 - `cmd/agentctl/`: CLI.
 - `internal/sbx/`: wrapper over the `sbx` CLI, plus the tmux attach script.
 - `internal/agentsbx/`: wrapper over the `agentsbx` CLI, which owns kits, profiles, and token commands.
+- `internal/agentcfg/`: reads the enabled skills from `agentcfg status --json` and packs them as a tar, which `internal/sbx` unpacks in the sandbox.
 - `internal/term/`: PTY sessions served over a loopback WebSocket with a per-launch token. Terminal output doesn't go through the Wails event bridge. Sessions outlive their WebSocket and replay the last 256 KB on reconnect.
 - `internal/shellenv/`: copies PATH from the login shell, since apps launched from Finder get a minimal one.
 

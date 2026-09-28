@@ -5,7 +5,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 )
@@ -132,6 +134,46 @@ func (c *Client) RunArgs(name string, agentArgs ...string) []string {
 		argv = append(append(argv, "--"), agentArgs...)
 	}
 	return argv
+}
+
+// Replaces skills in $HOME/$1 with the tar on stdin. The manifest lists the
+// last sync, so skills disabled since then are removed too.
+const skillsScript = `set -e
+dst=$HOME/$1
+shift
+m=$dst/.agentctl-skills
+mkdir -p "$dst"
+{ [ -f "$m" ] && cat "$m"; printf '%s\n' "$@"; } | while IFS= read -r n; do
+  case $n in ""|.|..|*/*) continue ;; esac
+  rm -rf "$dst/$n"
+done
+tar -xf - -C "$dst"
+printf '%s\n' "$@" > "$m"
+`
+
+// InstallSkills runs `sbx exec` with the tar that write produces on stdin, so
+// the files belong to the sandbox user. sbx cp would leave them owned by the
+// host uid, which the agent can't replace. dir is relative to the sandbox $HOME.
+func (c *Client) InstallSkills(ctx context.Context, name, dir string, names []string, write func(io.Writer) error) error {
+	pr, pw := io.Pipe()
+	werr := make(chan error, 1)
+	go func() {
+		err := write(pw)
+		pw.CloseWithError(err)
+		werr <- err
+	}()
+	var stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, c.Bin, append([]string{"exec", "-i", name, "sh", "-c", skillsScript, "sh", dir}, names...)...)
+	cmd.Stdin, cmd.Stderr = pr, &stderr
+	err := cmd.Run()
+	pr.Close()
+	if err := <-werr; err != nil && !errors.Is(err, io.ErrClosedPipe) {
+		return fmt.Errorf("install skills in %s: %w", name, err)
+	}
+	if err != nil {
+		return fmt.Errorf("install skills in %s: %w: %s", name, err, strings.TrimSpace(stderr.String()))
+	}
+	return nil
 }
 
 // ExecArgs returns the argv for an interactive command inside the sandbox.

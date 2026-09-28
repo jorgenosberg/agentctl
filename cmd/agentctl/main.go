@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/jorgenosberg/agentctl/internal/agentcfg"
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
 )
@@ -17,6 +18,18 @@ import (
 func main() {
 	client := sbx.New()
 	creator := agentsbx.New()
+	cfg := agentcfg.New()
+	syncSkills := func(ctx context.Context, name, agent string) error {
+		skills, err := cfg.Skills(ctx, agent)
+		if err != nil {
+			return err
+		}
+		if err := client.InstallSkills(ctx, name, skills.Dir, skills.Names(), skills.WriteTar); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "agentctl: copied %d skills to ~/%s\n", len(skills.Skills), skills.Dir)
+		return nil
+	}
 	var spec agentsbx.Spec
 	newCmd := &cobra.Command{
 		Use:   "new PROFILE AGENT OWNER/REPO",
@@ -34,6 +47,9 @@ func main() {
 			create.Stdin, create.Stdout, create.Stderr = os.Stdin, os.Stdout, os.Stderr
 			if err := create.Run(); err != nil {
 				return fmt.Errorf("agentsbx: %w", err)
+			}
+			if err := syncSkills(cmd.Context(), name, spec.Agent); err != nil {
+				fmt.Fprintln(os.Stderr, "agentctl: skills:", err)
 			}
 			agent, err := client.AgentCommand(cmd.Context(), name)
 			if err != nil {
@@ -68,6 +84,24 @@ func main() {
 					fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", s.Name, s.Profile, s.Agent, s.Repo, s.Branch, s.Status, s.LastUsedAt)
 				}
 				return w.Flush()
+			},
+		},
+		&cobra.Command{
+			Use:   "skills NAME",
+			Short: "Copy the skills agentcfg enables for the workspace's agent into its sandbox",
+			Long:  "Copy the skills agentcfg enables for the workspace's agent into its sandbox, replacing the last copy. Starts the sandbox if it's stopped.",
+			Args:  cobra.ExactArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error {
+				list, err := creator.List(cmd.Context())
+				if err != nil {
+					return err
+				}
+				for _, w := range list {
+					if w.Name == args[0] {
+						return syncSkills(cmd.Context(), w.Name, w.Agent)
+					}
+				}
+				return fmt.Errorf("no workspace named %s", args[0])
 			},
 		},
 		&cobra.Command{

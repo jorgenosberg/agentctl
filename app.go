@@ -10,6 +10,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/jorgenosberg/agentctl/internal/agentcfg"
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
 	"github.com/jorgenosberg/agentctl/internal/term"
@@ -23,6 +24,7 @@ type App struct {
 	ctx      context.Context
 	sbx      *sbx.Client
 	agentsbx *agentsbx.Client
+	agentcfg *agentcfg.Client
 	terms    *term.Manager
 
 	mu        sync.Mutex
@@ -139,6 +141,19 @@ func (a *App) CreateWorkspace(spec agentsbx.Spec) (Creation, error) {
 		return Creation{}, err
 	}
 	return Creation{Sandbox: name, Terminal: t}, nil
+}
+
+// SyncSkills copies the skills agentcfg enables for agent into the sandbox,
+// replacing the previous sync. It starts the sandbox if it's stopped.
+func (a *App) SyncSkills(name, agent string) (int, error) {
+	skills, err := a.agentcfg.Skills(a.ctx, agent)
+	if err != nil {
+		return 0, err
+	}
+	if err := a.sbx.InstallSkills(a.ctx, name, skills.Dir, skills.Names(), skills.WriteTar); err != nil {
+		return 0, err
+	}
+	return len(skills.Skills), nil
 }
 
 // OpenAgent attaches to the sandbox's agent, starting it if it isn't running.

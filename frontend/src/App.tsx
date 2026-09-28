@@ -7,6 +7,7 @@ import {
     OpenAgent,
     OpenShell,
     StopWorkspace,
+    SyncSkills,
 } from '../wailsjs/go/main/App'
 import {agentsbx} from '../wailsjs/go/models'
 import {NewWorkspace} from './NewWorkspace'
@@ -21,6 +22,7 @@ type Tab = {
     url: string
     title: string
     sandbox: string
+    agent: string
     kind: Kind
 }
 
@@ -85,7 +87,7 @@ export default function App() {
         }
         try {
             const t = await (kind === 'agent' ? OpenAgent(w.name) : OpenShell(w.name))
-            addTab({id: t.id, url: t.url, title: `${repoName(w.repo || w.name)}/${label(w)} · ${kind}`, sandbox: w.name, kind})
+            addTab({id: t.id, url: t.url, title: `${repoName(w.repo || w.name)}/${label(w)} · ${kind}`, sandbox: w.name, agent: w.agent, kind})
         } catch (e) {
             setError(String(e))
         }
@@ -97,7 +99,7 @@ export default function App() {
             const c = await CreateWorkspace(spec)
             addTab({
                 id: c.terminal.id, url: c.terminal.url, title: `${repoName(spec.repo)}/${label(spec)} · create`,
-                sandbox: c.sandbox, kind: 'create',
+                sandbox: c.sandbox, agent: spec.agent, kind: 'create',
             })
         } catch (e) {
             setError(String(e))
@@ -108,6 +110,8 @@ export default function App() {
     const created = async (tab: Tab, code: number) => {
         if (code !== 0) return
         refresh()
+        // Before the agent starts, so it loads them. A failure shouldn't block the agent.
+        await SyncSkills(tab.sandbox, tab.agent).catch((e) => setError(`Skills: ${e}`))
         try {
             const t = await OpenAgent(tab.sandbox)
             CloseTerminal(tab.id).catch(() => {})
@@ -135,10 +139,13 @@ export default function App() {
         })
     }
 
-    const lifecycle = async (w: Workspace, action: 'stop' | 'archive') => {
-        setBusy((b) => ({...b, [w.name]: action === 'stop' ? 'Stopping…' : 'Archiving…'}))
+    const lifecycle = async (w: Workspace, action: 'skills' | 'stop' | 'archive') => {
+        const labels = {skills: 'Copying skills…', stop: 'Stopping…', archive: 'Archiving…'}
+        setBusy((b) => ({...b, [w.name]: labels[action]}))
         try {
-            if (action === 'stop') {
+            if (action === 'skills') {
+                await SyncSkills(w.name, w.agent)
+            } else if (action === 'stop') {
                 await StopWorkspace(w.name)
                 dropTabs(w.name)
             } else if (await ArchiveWorkspace(w.name)) {
@@ -183,8 +190,11 @@ export default function App() {
                                                 <div className="actions">
                                                     <button onClick={() => open(w, 'agent')}>Agent</button>
                                                     <button onClick={() => open(w, 'shell')}>Shell</button>
-                                                    {w.status === 'running' &&
-                                                        <button onClick={() => lifecycle(w, 'stop')}>Stop</button>}
+                                                    {w.status === 'running' && <>
+                                                        <button onClick={() => lifecycle(w, 'skills')}
+                                                                title="Copy the agentcfg skills for this agent into the sandbox">Skills</button>
+                                                        <button onClick={() => lifecycle(w, 'stop')}>Stop</button>
+                                                    </>}
                                                     <button className="danger" onClick={() => lifecycle(w, 'archive')}>Archive</button>
                                                 </div>
                                             )}

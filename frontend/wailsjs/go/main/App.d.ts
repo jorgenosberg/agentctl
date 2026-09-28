@@ -17,4 +17,6 @@ export function OpenShell(arg1:string):Promise<main.Terminal>;
 
 export function StopWorkspace(arg1:string):Promise<void>;
 
+export function SyncSkills(arg1:string,arg2:string):Promise<number>;
+
 export function WorkspaceOptions():Promise<main.WorkspaceOptions>;

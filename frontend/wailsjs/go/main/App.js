@@ -30,6 +30,10 @@ export function StopWorkspace(arg1) {
   return window['go']['main']['App']['StopWorkspace'](arg1);
 }
 
+export function SyncSkills(arg1, arg2) {
+  return window['go']['main']['App']['SyncSkills'](arg1, arg2);
+}
+
 export function WorkspaceOptions() {
   return window['go']['main']['App']['WorkspaceOptions']();
 }
