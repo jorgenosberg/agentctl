@@ -389,6 +389,8 @@ button.icon:hover {
     position: absolute;
     inset: 0;
     padding: 10px;
+    /* FitAddon sizes from this element's computed height; border-box would count the padding as rows. */
+    box-sizing: content-box;
 }
 
 .empty {
