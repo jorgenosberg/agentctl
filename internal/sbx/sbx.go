@@ -94,12 +94,20 @@ func kitCommand(data []byte) ([]string, error) {
 
 // tmuxConf applies when the agentctl tmux server starts. escape-time 0 so Esc
 // reaches the agent immediately; mouse on so the wheel scrolls tmux history.
+// set-clipboard sends copies (tmux's and the agent's) to the app as OSC 52.
+// A drag copies but keeps the selection visible; a click leaves copy mode.
 const tmuxConf = `set -g status off
 set -s escape-time 0
 set -g mouse on
 set -g history-limit 50000
 set -g default-terminal tmux-256color
 set -as terminal-features ',xterm-256color:RGB'
+set -as terminal-features ',xterm-256color:clipboard'
+set -g set-clipboard on
+bind -T copy-mode MouseDragEnd1Pane send -X copy-selection-no-clear
+bind -T copy-mode-vi MouseDragEnd1Pane send -X copy-selection-no-clear
+bind -T copy-mode MouseDown1Pane select-pane \; send -X cancel
+bind -T copy-mode-vi MouseDown1Pane select-pane \; send -X cancel
 `
 
 // Attaches to tmux session $2, creating it with the remaining args as its command.

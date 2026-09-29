@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/menu"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
@@ -29,11 +30,17 @@ func main() {
 	}
 	app := &App{sbx: sbx.New(), agentsbx: agentsbx.New(), agentcfg: agentcfg.New(), terms: terms}
 
+	// Without an Edit menu the macOS webview gets no Cmd+C/V/A.
+	appMenu := menu.NewMenu()
+	appMenu.Append(menu.AppMenu())
+	appMenu.Append(menu.EditMenu())
+
 	err = wails.Run(&options.App{
 		Title:            "agentctl",
 		Width:            1280,
 		Height:           820,
 		AssetServer:      &assetserver.Options{Assets: assets},
+		Menu:             appMenu,
 		BackgroundColour: &options.RGBA{R: 40, G: 42, B: 54, A: 255}, // Dracula until the frontend applies the theme
 		Mac:              &mac.Options{TitleBar: mac.TitleBarHiddenInset()},
 		OnStartup:        app.startup,

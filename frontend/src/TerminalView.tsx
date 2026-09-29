@@ -2,6 +2,8 @@ import {useEffect, useRef} from 'react'
 import {ITheme, Terminal} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
 import {WebglAddon} from '@xterm/addon-webgl'
+import {ClipboardAddon, ClipboardSelectionType} from '@xterm/addon-clipboard'
+import {ClipboardSetText} from '../wailsjs/runtime/runtime'
 import '@xterm/xterm/css/xterm.css'
 
 type Props = {
@@ -37,6 +39,16 @@ export function TerminalView({url, active, theme, onExit}: Props) {
         const webgl = new WebglAddon()
         webgl.onContextLoss(() => webgl.dispose())
         term.loadAddon(webgl)
+        // OSC 52 from tmux copies. Wails writes the clipboard from Go, since the web API needs a user gesture.
+        // Reads are refused so the sandbox can't see the host clipboard.
+        term.loadAddon(new ClipboardAddon(undefined, {
+            readText: () => '',
+            writeText: (selection: ClipboardSelectionType, text: string) => {
+                // tmux sends an empty selection ("52;;..."), which xterm treats as the default.
+                const s = String(selection)
+                if (s === '' || s.includes('c') || s.includes('s')) ClipboardSetText(text).catch(() => {})
+            },
+        }))
 
         let ws: WebSocket | null = null
         const enc = new TextEncoder()
