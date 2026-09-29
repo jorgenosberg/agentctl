@@ -3,22 +3,23 @@ import {WorkspaceOptions} from '../wailsjs/go/main/App'
 import {agentsbx} from '../wailsjs/go/models'
 
 type Props = {
+    initial: {profile: string, repo: string}
     onCreate: (spec: agentsbx.Spec) => void
     onCancel: () => void
 }
 
-export function NewWorkspace({onCreate, onCancel}: Props) {
+export function NewWorkspace({initial, onCreate, onCancel}: Props) {
     const [profiles, setProfiles] = useState<string[]>([])
     const [agents, setAgents] = useState<string[]>([])
     const [error, setError] = useState<string | null>(null)
-    const [spec, setSpec] = useState({profile: '', agent: '', repo: '', branch: '', workspace: ''})
+    const [spec, setSpec] = useState({profile: initial.profile, agent: '', repo: initial.repo, branch: '', workspace: ''})
 
     useEffect(() => {
         WorkspaceOptions()
             .then((o) => {
                 setProfiles(o.profiles ?? [])
                 setAgents(o.agents ?? [])
-                setSpec((s) => ({...s, profile: o.profiles?.[0] ?? '', agent: o.agents?.[0] ?? ''}))
+                setSpec((s) => ({...s, profile: s.profile || o.profiles?.[0] || '', agent: o.agents?.[0] ?? ''}))
             })
             .catch((e) => setError(String(e)))
     }, [])
@@ -51,12 +52,12 @@ export function NewWorkspace({onCreate, onCancel}: Props) {
                 <label>
                     Repo
                     <input value={spec.repo} onChange={set('repo')} placeholder="owner/repo" required
-                           pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+" autoFocus/>
+                           pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+" autoFocus={!initial.repo}/>
                 </label>
                 <label>
                     Branch
                     <input value={spec.branch} onChange={set('branch')} placeholder="feat/something (optional)"
-                           pattern="[A-Za-z0-9_][A-Za-z0-9._/\-]*"/>
+                           autoFocus={!!initial.repo} pattern="[A-Za-z0-9_][A-Za-z0-9._/\-]*"/>
                 </label>
                 <label>
                     Workspace
