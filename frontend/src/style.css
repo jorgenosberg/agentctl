@@ -380,6 +380,8 @@ button.icon:hover {
 .panes {
     flex: 1;
     position: relative;
+    /* xterm's layers set z-indexes; keep them from stacking above modals and menus. */
+    isolation: isolate;
     min-height: 0;
     background: var(--bg);
 }
