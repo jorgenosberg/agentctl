@@ -11,7 +11,7 @@ export function CreateWorkspace(arg1:agentsbx.Spec):Promise<main.Creation>;
 
 export function ListWorkspaces():Promise<Array<agentsbx.Workspace>>;
 
-export function OpenAgent(arg1:string):Promise<main.Terminal>;
+export function OpenAgent(arg1:string,arg2:boolean):Promise<main.Terminal>;
 
 export function OpenShell(arg1:string):Promise<main.Terminal>;
 

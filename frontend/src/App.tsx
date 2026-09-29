@@ -1,4 +1,4 @@
-import {MouseEvent, useCallback, useEffect, useMemo, useState} from 'react'
+import {MouseEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
     ArchiveWorkspace,
     CloseTerminal,
@@ -24,6 +24,7 @@ type Tab = {
     title: string
     sandbox: string
     kind: Kind
+    main?: boolean // attached to the sandbox's persistent agent session
 }
 
 type Workspace = agentsbx.Workspace
@@ -37,6 +38,14 @@ type Group = {
 
 const repoName = (repo: string) => repo.split('/').at(-1) ?? repo
 const label = (w: {workspace: string, branch: string}) => w.workspace || w.branch || 'default'
+
+// Lowest free number, so titles stay unique as tabs close.
+function nextTitle(base: string, taken: string[]) {
+    for (let n = 1; ; n++) {
+        const title = n === 1 ? base : `${base} ${n}`
+        if (!taken.includes(title)) return title
+    }
+}
 
 // One group per profile and repo, so the same repo under two profiles stays apart.
 function group(list: Workspace[]): Group[] {
@@ -102,25 +111,39 @@ export default function App() {
         setActive((a) => ({...a, [tab.sandbox]: tab.id}))
     }
 
-    const open = async (w: Workspace, kind: 'agent' | 'shell') => {
-        // One agent tab per workspace; they'd all show the same tmux session.
-        const existing = kind === 'agent' && tabs.find((t) => t.sandbox === w.name && t.kind === 'agent')
+    const mainTab = (sandbox: string) => tabs.find((t) => t.sandbox === sandbox && t.main)
+
+    const openMain = async (w: Workspace) => {
+        const existing = mainTab(w.name)
         if (existing) {
             setSelected(w.name)
             setActive((a) => ({...a, [w.name]: existing.id}))
             return
         }
+        await open(w, 'agent', false)
+    }
+
+    // The main agent session holds the long-running conversation; extra agents and shells end with their tab.
+    const open = async (w: Workspace, kind: 'agent' | 'shell', fresh: boolean) => {
         try {
-            const t = await (kind === 'agent' ? OpenAgent(w.name) : OpenShell(w.name))
-            addTab({id: t.id, url: t.url, title: kind === 'agent' ? w.agent : 'shell', sandbox: w.name, kind})
+            const t = await (kind === 'agent' ? OpenAgent(w.name, fresh) : OpenShell(w.name))
+            const taken = tabs.filter((p) => p.sandbox === w.name).map((p) => p.title)
+            addTab({
+                id: t.id, url: t.url, title: nextTitle(kind === 'agent' ? w.agent : 'shell', taken),
+                sandbox: w.name, kind, main: kind === 'agent' && !fresh,
+            })
         } catch (e) {
             setError(String(e))
         }
     }
 
+    // Reopens the main agent if its tab was closed, otherwise starts another one.
+    const newAgent = (w: Workspace) => mainTab(w.name) ? open(w, 'agent', true) : openMain(w)
+    const newShell = (w: Workspace) => open(w, 'shell', false)
+
     const select = (w: Workspace) => {
         setSelected(w.name)
-        if (!tabs.some((t) => t.sandbox === w.name)) open(w, 'agent')
+        if (!tabs.some((t) => t.sandbox === w.name)) openMain(w)
     }
 
     const create = async (spec: agentsbx.Spec) => {
@@ -142,9 +165,10 @@ export default function App() {
         // Before the agent starts, so it loads them. A failure shouldn't block the agent.
         await SyncSkills(tab.sandbox, agent).catch((e) => setError(`Skills: ${e}`))
         try {
-            const t = await OpenAgent(tab.sandbox)
+            const t = await OpenAgent(tab.sandbox, false)
             CloseTerminal(tab.id).catch(() => {})
-            setTabs((prev) => prev.map((p) => p.id === tab.id ? {...p, id: t.id, url: t.url, title: agent, kind: 'agent'} : p))
+            setTabs((prev) => prev.map((p) => p.id === tab.id
+                ? {...p, id: t.id, url: t.url, title: agent, kind: 'agent', main: true} : p))
             setActive((a) => a[tab.sandbox] === tab.id ? {...a, [tab.sandbox]: t.id} : a)
         } catch (e) {
             setError(String(e))
@@ -192,8 +216,8 @@ export default function App() {
     }
 
     const menuItems = (w: Workspace): MenuItem[] => [
-        {label: 'Open agent', onClick: () => open(w, 'agent')},
-        {label: 'New shell', onClick: () => open(w, 'shell')},
+        {label: 'New agent', onClick: () => newAgent(w)},
+        {label: 'New shell', onClick: () => newShell(w)},
         ...(w.status === 'running' ? [
             {label: 'Copy skills', onClick: () => lifecycle(w, 'skills'),
                 title: 'Copy the agentcfg skills for this agent into the sandbox'},
@@ -209,6 +233,33 @@ export default function App() {
     }
 
     const closeMenu = useCallback(() => setMenu(null), [])
+
+    const openable = current && current.status !== 'creating' ? current : undefined
+
+    // Capture phase, so xterm doesn't also see the keys. The ref keeps the listener on current state.
+    const onKey = useRef<(e: KeyboardEvent) => void>(() => {})
+    onKey.current = (e) => {
+        if (newFor || showAppearance) return
+        let handled = true
+        if (e.metaKey && e.key === 't' && openable) newAgent(openable)
+        else if (e.ctrlKey && e.key === '`' && openable) newShell(openable)
+        else if (e.metaKey && e.key === 'w') {
+            const tab = visible.find((t) => t.id === activeId)
+            if (tab) close(tab)
+        } else if (e.metaKey && e.key >= '1' && e.key <= '9') {
+            const tab = visible[Number(e.key) - 1]
+            if (tab) setActive((a) => ({...a, [tab.sandbox]: tab.id}))
+        } else handled = false
+        if (handled) {
+            e.preventDefault()
+            e.stopPropagation()
+        }
+    }
+    useEffect(() => {
+        const listener = (e: KeyboardEvent) => onKey.current(e)
+        window.addEventListener('keydown', listener, true)
+        return () => window.removeEventListener('keydown', listener, true)
+    }, [])
 
     return (
         <div className="layout">
@@ -264,12 +315,14 @@ export default function App() {
                             <button onClick={(e) => { e.stopPropagation(); close(t) }}>×</button>
                         </div>
                     ))}
-                    {current && current.status !== 'creating' &&
-                        <button className="new-tab" title="New shell" onClick={() => open(current, 'shell')}>+</button>}
+                    {openable && <>
+                        <button className="new-tab" title="New agent (⌘T)" onClick={() => newAgent(openable)}>+</button>
+                        <button className="new-tab shell" title="New shell (⌃`)" onClick={() => newShell(openable)}>&gt;_</button>
+                    </>}
                 </nav>
                 <div className="panes">
                     {visible.length === 0 && <div className="empty">
-                        {current ? 'No open tabs. Click the workspace to open the agent, or + for a shell.'
+                        {current ? 'No open tabs. Press + (⌘T) for an agent or >_ (⌃`) for a shell.'
                             : 'Pick a workspace from the sidebar.'}
                     </div>}
                     {tabs.map((t) => (

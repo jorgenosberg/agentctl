@@ -16,7 +16,7 @@ import (
 	"github.com/jorgenosberg/agentctl/internal/term"
 )
 
-// agentSession is the tmux session holding a sandbox's agent. Closing its tab only detaches.
+// agentSession is the tmux session holding a sandbox's main agent. Closing its tab only detaches.
 const agentSession = "agent"
 
 // App holds the methods bound to the frontend.
@@ -33,7 +33,7 @@ type App struct {
 
 type attached struct {
 	sandbox string
-	shell   string // tmux session to kill on close; empty for agent and create terminals
+	session string // tmux session to kill on close; empty for the main agent and create terminals
 }
 
 type Terminal struct {
@@ -52,8 +52,8 @@ func (a *App) shutdown(context.Context) {
 	a.terminals = map[string]attached{}
 	a.mu.Unlock()
 	for _, t := range all {
-		if t.shell != "" {
-			a.killShell(t)
+		if t.session != "" {
+			a.killSession(t)
 		}
 	}
 	a.terms.Shutdown()
@@ -64,7 +64,7 @@ func (a *App) ListWorkspaces() ([]agentsbx.Workspace, error) {
 }
 
 // StopWorkspace closes the sandbox's terminals and stops its VM. Agent and
-// shell sessions end with it; the next Agent click starts a fresh agent.
+// shell sessions end with it; the next open starts a fresh agent.
 func (a *App) StopWorkspace(name string) error {
 	a.detach(name)
 	return a.sbx.Stop(a.ctx, name)
@@ -157,17 +157,23 @@ func (a *App) SyncSkills(name, agent string) (int, error) {
 }
 
 // OpenAgent attaches to the sandbox's agent, starting it if it isn't running.
-func (a *App) OpenAgent(name string) (Terminal, error) {
+// OpenAgent attaches to the main agent session, or with fresh set starts
+// another agent in its own session that ends when the tab closes.
+func (a *App) OpenAgent(name string, fresh bool) (Terminal, error) {
 	cmd, err := a.sbx.AgentCommand(a.ctx, name)
 	if err != nil {
 		return Terminal{}, err
 	}
-	return a.open(attached{sandbox: name}, a.sbx.TmuxArgs(name, agentSession, cmd...))
+	if !fresh {
+		return a.open(attached{sandbox: name}, a.sbx.TmuxArgs(name, agentSession, cmd...))
+	}
+	session := "agent-" + randomHex(4)
+	return a.open(attached{sandbox: name, session: session}, a.sbx.TmuxArgs(name, session, cmd...))
 }
 
 func (a *App) OpenShell(name string) (Terminal, error) {
 	session := "shell-" + randomHex(4)
-	return a.open(attached{sandbox: name, shell: session}, a.sbx.TmuxArgs(name, session, "bash"))
+	return a.open(attached{sandbox: name, session: session}, a.sbx.TmuxArgs(name, session, "bash"))
 }
 
 func (a *App) CloseTerminal(id string) error {
@@ -176,16 +182,16 @@ func (a *App) CloseTerminal(id string) error {
 	delete(a.terminals, id)
 	a.mu.Unlock()
 	err := a.terms.Close(id)
-	if ok && t.shell != "" {
-		go a.killShell(t)
+	if ok && t.session != "" {
+		go a.killSession(t)
 	}
 	return err
 }
 
-func (a *App) killShell(t attached) {
+func (a *App) killSession(t attached) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	a.sbx.KillTmuxSession(ctx, t.sandbox, t.shell)
+	a.sbx.KillTmuxSession(ctx, t.sandbox, t.session)
 }
 
 func (a *App) open(t attached, argv []string) (Terminal, error) {

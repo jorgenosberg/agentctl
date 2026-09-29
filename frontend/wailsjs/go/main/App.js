@@ -18,8 +18,8 @@ export function ListWorkspaces() {
   return window['go']['main']['App']['ListWorkspaces']();
 }
 
-export function OpenAgent(arg1) {
-  return window['go']['main']['App']['OpenAgent'](arg1);
+export function OpenAgent(arg1, arg2) {
+  return window['go']['main']['App']['OpenAgent'](arg1, arg2);
 }
 
 export function OpenShell(arg1) {
