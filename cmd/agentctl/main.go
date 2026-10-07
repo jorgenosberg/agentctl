@@ -110,7 +110,7 @@ func main() {
 		},
 		&cobra.Command{
 			Use:   "stop NAME",
-			Short: "Stop a workspace's sandbox; attach starts it again with a fresh agent",
+			Short: "Stop a workspace's sandbox; attach starts it again, resuming a Claude conversation",
 			Args:  cobra.ExactArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				return client.Stop(cmd.Context(), args[0])
