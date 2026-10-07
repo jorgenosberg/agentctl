@@ -13,6 +13,7 @@ import (
 	"github.com/jorgenosberg/agentctl/internal/agentcfg"
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
+	"github.com/jorgenosberg/agentctl/internal/state"
 )
 
 func main() {
@@ -55,7 +56,10 @@ func main() {
 			if err != nil {
 				return err
 			}
-			return execve(client.TmuxArgs(name, "agent", agent...))
+			if err := client.EnsurePtyd(cmd.Context(), name); err != nil {
+				return err
+			}
+			return attachAgent(client, name, agent)
 		},
 	}
 	newCmd.Flags().StringVarP(&spec.Branch, "branch", "b", "", "branch to create or check out after cloning")
@@ -124,14 +128,17 @@ func main() {
 		&cobra.Command{
 			Use:   "attach NAME [-- AGENT_ARGS...]",
 			Short: "Attach to a sandbox's agent, starting it if needed",
-			Long:  "Attach to the agent's tmux session in the sandbox. AGENT_ARGS only apply when the session is created.",
+			Long:  "Attach to the agent's ptyd session in the sandbox. AGENT_ARGS only apply when the session is created.",
 			Args:  cobra.MinimumNArgs(1),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				agent, err := client.AgentCommand(cmd.Context(), args[0])
 				if err != nil {
 					return err
 				}
-				return execve(client.TmuxArgs(args[0], "agent", append(agent, args[1:]...)...))
+				if err := client.EnsurePtyd(cmd.Context(), args[0]); err != nil {
+					return err
+				}
+				return attachAgent(client, args[0], append(agent, args[1:]...))
 			},
 		},
 		&cobra.Command{
@@ -147,6 +154,25 @@ func main() {
 		fmt.Fprintln(os.Stderr, "agentctl:", err)
 		os.Exit(1)
 	}
+}
+
+// attachAgent attaches to the main agent session, with the same conversation
+// the app starts or resumes there.
+func attachAgent(client *sbx.Client, name string, agent []string) error {
+	path, err := state.Path()
+	if err != nil {
+		return err
+	}
+	store, err := state.Open(path)
+	if err != nil {
+		return err
+	}
+	conv, err := store.Conversation(name, "agent")
+	store.Close()
+	if err != nil {
+		return err
+	}
+	return execve(client.PtydArgs(name, "agent", sbx.WithConversation(agent, conv)...))
 }
 
 // execve replaces this process so the terminal belongs to sbx.

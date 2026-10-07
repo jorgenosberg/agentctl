@@ -13,10 +13,11 @@ import (
 	"github.com/jorgenosberg/agentctl/internal/agentcfg"
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
+	"github.com/jorgenosberg/agentctl/internal/state"
 	"github.com/jorgenosberg/agentctl/internal/term"
 )
 
-// agentSession is the tmux session holding a sandbox's main agent. Closing its tab only detaches.
+// agentSession is the ptyd session holding a sandbox's main agent. Closing its tab only detaches.
 const agentSession = "agent"
 
 // App holds the methods bound to the frontend.
@@ -26,6 +27,7 @@ type App struct {
 	agentsbx *agentsbx.Client
 	agentcfg *agentcfg.Client
 	terms    *term.Manager
+	state    *state.Store
 
 	mu        sync.Mutex
 	terminals map[string]attached // terminal ID -> what it's attached to
@@ -33,12 +35,13 @@ type App struct {
 
 type attached struct {
 	sandbox string
-	session string // tmux session to kill on close; empty for the main agent and create terminals
+	session string // ptyd session to kill on close; empty for the main agent and create terminals
 }
 
 type Terminal struct {
-	ID  string `json:"id"`
-	URL string `json:"url"`
+	ID      string `json:"id"`
+	URL     string `json:"url"`
+	Session string `json:"session"` // ptyd session; empty for create terminals
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -46,25 +49,25 @@ func (a *App) startup(ctx context.Context) {
 	a.terminals = map[string]attached{}
 }
 
+// shutdown only detaches, so ptyd sessions keep running for the next launch.
 func (a *App) shutdown(context.Context) {
-	a.mu.Lock()
-	all := a.terminals
-	a.terminals = map[string]attached{}
-	a.mu.Unlock()
-	for _, t := range all {
-		if t.session != "" {
-			a.killSession(t)
-		}
-	}
 	a.terms.Shutdown()
+}
+
+func (a *App) LoadLayout() (state.Layout, error) {
+	return a.state.Layout()
+}
+
+func (a *App) SaveLayout(l state.Layout) error {
+	return a.state.SaveLayout(l)
 }
 
 func (a *App) ListWorkspaces() ([]agentsbx.Workspace, error) {
 	return a.agentsbx.List(a.ctx)
 }
 
-// StopWorkspace closes the sandbox's terminals and stops its VM. Agent and
-// shell sessions end with it; the next open starts a fresh agent.
+// StopWorkspace closes the sandbox's terminals and stops its VM. Sessions end
+// with it; the next open resumes the agents' conversations and starts fresh shells.
 func (a *App) StopWorkspace(name string) error {
 	a.detach(name)
 	return a.sbx.Stop(a.ctx, name)
@@ -91,10 +94,14 @@ func (a *App) ArchiveWorkspace(name string) (bool, error) {
 	if err := a.agentsbx.Remove(a.ctx, name); err != nil {
 		return false, fmt.Errorf("archive %s: %w", name, err)
 	}
+	a.sbx.ForgetPtyd(name)
+	if err := a.state.ForgetSandbox(name); err != nil {
+		return true, err
+	}
 	return true, nil
 }
 
-// detach closes the sandbox's terminals without killing tmux sessions, since
+// detach closes the sandbox's terminals without killing ptyd sessions, since
 // that would go through sbx exec and start a stopped sandbox again.
 func (a *App) detach(name string) {
 	a.mu.Lock()
@@ -156,24 +163,49 @@ func (a *App) SyncSkills(name, agent string) (int, error) {
 	return len(skills.Skills), nil
 }
 
-// OpenAgent attaches to the sandbox's agent, starting it if it isn't running.
 // OpenAgent attaches to the main agent session, or with fresh set starts
 // another agent in its own session that ends when the tab closes.
 func (a *App) OpenAgent(name string, fresh bool) (Terminal, error) {
-	cmd, err := a.sbx.AgentCommand(a.ctx, name)
-	if err != nil {
-		return Terminal{}, err
+	session := agentSession
+	if fresh {
+		session = "agent-" + randomHex(4)
 	}
-	if !fresh {
-		return a.open(attached{sandbox: name}, a.sbx.TmuxArgs(name, agentSession, cmd...))
-	}
-	session := "agent-" + randomHex(4)
-	return a.open(attached{sandbox: name, session: session}, a.sbx.TmuxArgs(name, session, cmd...))
+	return a.attach(name, session, "agent")
 }
 
 func (a *App) OpenShell(name string) (Terminal, error) {
-	session := "shell-" + randomHex(4)
-	return a.open(attached{sandbox: name, session: session}, a.sbx.TmuxArgs(name, session, "bash"))
+	return a.attach(name, "shell-"+randomHex(4), "shell")
+}
+
+// ReopenTab attaches a restored tab to its session. A session that ended,
+// say with its VM, starts again: agents resume their conversation, shells start fresh.
+func (a *App) ReopenTab(t state.Tab) (Terminal, error) {
+	return a.attach(t.Sandbox, t.Session, t.Kind)
+}
+
+func (a *App) attach(name, session, kind string) (Terminal, error) {
+	cmd := []string{"bash"}
+	if kind == "agent" {
+		agent, err := a.sbx.AgentCommand(a.ctx, name)
+		if err != nil {
+			return Terminal{}, err
+		}
+		conv, err := a.state.Conversation(name, session)
+		if err != nil {
+			return Terminal{}, err
+		}
+		cmd = sbx.WithConversation(agent, conv)
+	}
+	if err := a.sbx.EnsurePtyd(a.ctx, name); err != nil {
+		return Terminal{}, err
+	}
+	t := attached{sandbox: name}
+	if session != agentSession {
+		t.session = session
+	}
+	term, err := a.open(t, a.sbx.PtydArgs(name, session, cmd...))
+	term.Session = session
+	return term, err
 }
 
 func (a *App) CloseTerminal(id string) error {
@@ -188,10 +220,16 @@ func (a *App) CloseTerminal(id string) error {
 	return err
 }
 
+// ForgetSession drops the conversation of a tab closed while detached.
+func (a *App) ForgetSession(sandbox, session string) error {
+	return a.state.ForgetSession(sandbox, session)
+}
+
 func (a *App) killSession(t attached) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	a.sbx.KillTmuxSession(ctx, t.sandbox, t.session)
+	a.sbx.KillPtydSession(ctx, t.sandbox, t.session)
+	a.state.ForgetSession(t.sandbox, t.session)
 }
 
 func (a *App) open(t attached, argv []string) (Terminal, error) {

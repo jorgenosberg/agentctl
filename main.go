@@ -14,6 +14,7 @@ import (
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
 	"github.com/jorgenosberg/agentctl/internal/sbx"
 	"github.com/jorgenosberg/agentctl/internal/shellenv"
+	"github.com/jorgenosberg/agentctl/internal/state"
 	"github.com/jorgenosberg/agentctl/internal/term"
 )
 
@@ -28,7 +29,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("terminal server: %v", err)
 	}
-	app := &App{sbx: sbx.New(), agentsbx: agentsbx.New(), agentcfg: agentcfg.New(), terms: terms}
+	path, err := state.Path()
+	if err != nil {
+		log.Fatal(err)
+	}
+	store, err := state.Open(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer store.Close()
+	app := &App{sbx: sbx.New(), agentsbx: agentsbx.New(), agentcfg: agentcfg.New(), terms: terms, state: store}
 
 	// Without an Edit menu the macOS webview gets no Cmd+C/V/A.
 	appMenu := menu.NewMenu()

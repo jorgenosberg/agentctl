@@ -347,6 +347,10 @@ button.icon:hover {
     margin-bottom: -1px;
 }
 
+.tab.detached span {
+    opacity: 0.6;
+}
+
 .tab button {
     border: none;
     border-radius: 4px;

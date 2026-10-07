@@ -14,8 +14,16 @@ export function CreateWorkspace(arg1) {
   return window['go']['main']['App']['CreateWorkspace'](arg1);
 }
 
+export function ForgetSession(arg1, arg2) {
+  return window['go']['main']['App']['ForgetSession'](arg1, arg2);
+}
+
 export function ListWorkspaces() {
   return window['go']['main']['App']['ListWorkspaces']();
+}
+
+export function LoadLayout() {
+  return window['go']['main']['App']['LoadLayout']();
 }
 
 export function OpenAgent(arg1, arg2) {
@@ -24,6 +32,14 @@ export function OpenAgent(arg1, arg2) {
 
 export function OpenShell(arg1) {
   return window['go']['main']['App']['OpenShell'](arg1);
+}
+
+export function ReopenTab(arg1) {
+  return window['go']['main']['App']['ReopenTab'](arg1);
+}
+
+export function SaveLayout(arg1) {
+  return window['go']['main']['App']['SaveLayout'](arg1);
 }
 
 export function StopWorkspace(arg1) {
