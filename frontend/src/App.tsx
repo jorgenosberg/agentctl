@@ -1,4 +1,8 @@
-import {MouseEvent, useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {ReactNode, useCallback, useEffect, useMemo, useRef, useState} from 'react'
+import {
+    Archive, Bot, ChevronRight, MoreHorizontal, Palette, Plus, RefreshCw, Sparkles, Square, SquarePlus,
+    SquareTerminal, X,
+} from 'lucide-react'
 import {
     ArchiveWorkspace,
     CloseTerminal,
@@ -17,8 +21,15 @@ import {agentsbx, main, state} from '../wailsjs/go/models'
 import {NewWorkspace} from './NewWorkspace'
 import {TerminalView} from './TerminalView'
 import {Appearance} from './Appearance'
-import {Menu, MenuItem} from './Menu'
+import {MenuItem, MenuItems} from './Menu'
 import {useTheme} from './themes'
+import {cn} from '@/lib/utils'
+import {Badge} from '@/components/ui/badge'
+import {Button} from '@/components/ui/button'
+import {ContextMenu, ContextMenuContent, ContextMenuTrigger} from '@/components/ui/context-menu'
+import {DropdownMenu, DropdownMenuContent, DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
+import {Kbd} from '@/components/ui/kbd'
+import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
 
 type Kind = 'agent' | 'shell' | 'create'
 
@@ -48,6 +59,17 @@ const tabKey = (sandbox: string, session: string) => `${sandbox}/${session}`
 
 const repoName = (repo: string) => repo.split('/').at(-1) ?? repo
 const label = (w: {workspace: string, branch: string}) => w.workspace || w.branch || 'default'
+
+const tabIcons = {agent: Bot, shell: SquareTerminal, create: SquarePlus}
+
+function Tip({label, keys, children}: {label: string, keys?: string, children: ReactNode}) {
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>{children}</TooltipTrigger>
+            <TooltipContent>{label}{keys && <Kbd>{keys}</Kbd>}</TooltipContent>
+        </Tooltip>
+    )
+}
 
 // Lowest free number, so titles stay unique as tabs close.
 function nextTitle(base: string, taken: string[]) {
@@ -88,7 +110,6 @@ export default function App() {
     const reopening = useRef(new Set<string>())
     const [newFor, setNewFor] = useState<{profile: string, repo: string} | null>(null)
     const [busy, setBusy] = useState<Record<string, string>>({})
-    const [menu, setMenu] = useState<{w: Workspace, x: number, y: number} | null>(null)
     const [showAppearance, setShowAppearance] = useState(false)
     const {theme, settings, setSettings} = useTheme()
 
@@ -307,23 +328,15 @@ export default function App() {
     }
 
     const menuItems = (w: Workspace): MenuItem[] => [
-        {label: 'New agent', onClick: () => newAgent(w)},
-        {label: 'New shell', onClick: () => newShell(w)},
+        {label: 'New agent', icon: Bot, onClick: () => newAgent(w)},
+        {label: 'New shell', icon: SquareTerminal, onClick: () => newShell(w)},
         ...(w.status === 'running' ? [
-            {label: 'Copy skills', onClick: () => lifecycle(w, 'skills'),
+            {label: 'Copy skills', icon: Sparkles, onClick: () => lifecycle(w, 'skills'),
                 title: 'Copy the agentcfg skills for this agent into the sandbox'},
-            {label: 'Stop', onClick: () => lifecycle(w, 'stop')},
+            {label: 'Stop', icon: Square, onClick: () => lifecycle(w, 'stop')},
         ] : []),
-        {label: 'Archive', onClick: () => lifecycle(w, 'archive'), danger: true},
+        {label: 'Archive', icon: Archive, onClick: () => lifecycle(w, 'archive'), danger: true},
     ]
-
-    const showMenu = (w: Workspace, e: MouseEvent) => {
-        e.preventDefault()
-        e.stopPropagation()
-        setMenu({w, x: e.clientX, y: e.clientY})
-    }
-
-    const closeMenu = useCallback(() => setMenu(null), [])
 
     const activate = (tab: Tab) => {
         setActive((a) => ({...a, [tab.sandbox]: tab.key}))
@@ -357,83 +370,153 @@ export default function App() {
         return () => window.removeEventListener('keydown', listener, true)
     }, [])
 
+    const row = (w: Workspace) => {
+        const creating = w.status === 'creating'
+        const isSelected = w.name === selected
+        return (
+            <li key={w.name} title={w.name}
+                className={cn('group/row flex h-7 cursor-default items-center gap-2 rounded-md pr-1 pl-7 transition-colors',
+                    isSelected ? 'bg-sidebar-accent text-sidebar-accent-foreground' : 'hover:bg-sidebar-accent/50')}
+                onClick={() => creating ? setSelected(w.name) : select(w)}>
+                <span title={w.status} className={cn('size-1.5 shrink-0 rounded-full',
+                    w.status === 'running' ? 'bg-emerald-500'
+                        : creating ? 'animate-pulse bg-amber-500' : 'bg-muted-foreground/40')}/>
+                <span className="min-w-0 flex-1 truncate">{label(w)}</span>
+                <span className={cn('shrink-0 text-xs text-muted-foreground', !creating && 'group-hover/row:hidden',
+                    isSelected && !creating && 'hidden')}>
+                    {busy[w.name] ?? (creating ? 'creating' : w.agent)}
+                </span>
+                {!creating && <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon-xs" title="Actions" onClick={(e) => e.stopPropagation()}
+                                className={cn('hidden text-muted-foreground group-hover/row:flex aria-expanded:flex',
+                                    isSelected && 'flex')}>
+                            <MoreHorizontal/>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="min-w-44">
+                        <MenuItems items={menuItems(w)} kind="dropdown"/>
+                    </DropdownMenuContent>
+                </DropdownMenu>}
+            </li>
+        )
+    }
+
     return (
-        <div className="layout">
-            <aside className="sidebar">
-                <header>
-                    <div className="header-actions">
-                        <button onClick={() => setNewFor({profile: '', repo: ''})} title="New workspace">New</button>
-                        <button onClick={refresh} title="Refresh">↻</button>
-                        <button onClick={() => setShowAppearance(true)} title="Appearance">◐</button>
-                    </div>
+        <div className="flex h-full">
+            <aside className="flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+                {/* Title bar is hidden; this row sits beside the traffic lights and drags the window. */}
+                <header className="flex h-11 shrink-0 items-center justify-end gap-0.5 pr-2 pl-20 [--wails-draggable:drag]">
+                    <Tip label="New workspace">
+                        <Button variant="ghost" size="icon-sm" onClick={() => setNewFor({profile: '', repo: ''})}><Plus/></Button>
+                    </Tip>
+                    <Tip label="Refresh">
+                        <Button variant="ghost" size="icon-sm" onClick={refresh}><RefreshCw/></Button>
+                    </Tip>
+                    <Tip label="Appearance">
+                        <Button variant="ghost" size="icon-sm" onClick={() => setShowAppearance(true)}><Palette/></Button>
+                    </Tip>
                 </header>
-                {error && <div className="error">{error}</div>}
-                {groups.map((g) => (
-                    <section key={g.key} className="repo">
-                        <div className="repo-header" title={`${g.repo} (${g.profile})`}
-                             onClick={() => setCollapsed((c) => ({...c, [g.key]: !c[g.key]}))}>
-                            <span className={`chevron ${collapsed[g.key] ? '' : 'open'}`}>›</span>
-                            <span className="badge">{g.profile.slice(0, 2)}</span>
-                            <span className="repo-name">{repoName(g.repo)}</span>
-                            <span className="count">{g.list.length}</span>
-                            <button className="icon" title={`New workspace in ${g.repo}`}
-                                    onClick={(e) => { e.stopPropagation(); setNewFor({profile: g.profile, repo: g.repo}) }}>+</button>
-                        </div>
-                        {!collapsed[g.key] && <ul>
-                            {g.list.map((w) => {
-                                const creating = w.status === 'creating'
-                                return (
-                                    <li key={w.name} title={w.name}
-                                        className={w.name === selected ? 'selected' : ''}
-                                        onClick={() => creating ? setSelected(w.name) : select(w)}
-                                        onContextMenu={(e) => !creating && showMenu(w, e)}>
-                                        <span className={`dot ${w.status}`} title={w.status}/>
-                                        <span className="label">{label(w)}</span>
-                                        <span className="meta">{busy[w.name] ?? (creating ? 'creating' : w.agent)}</span>
-                                        {!creating && <button className="icon more" title="Actions"
-                                                              onClick={(e) => showMenu(w, e)}>⋯</button>}
-                                    </li>
-                                )
-                            })}
-                        </ul>}
-                    </section>
-                ))}
-            </aside>
-            <main className="main">
-                <nav className="tabs">
-                    {visible.map((t) => (
-                        <div
-                            key={t.key}
-                            className={`tab ${t.kind} ${t.key === activeId ? 'active' : ''} ${t.term ? '' : 'detached'}`}
-                            onClick={() => activate(t)}
-                        >
-                            <span>{t.title}</span>
-                            <button onClick={(e) => { e.stopPropagation(); close(t) }}>×</button>
-                        </div>
+                <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+                    {error && <p className="mx-1 mb-2 rounded-md bg-destructive/10 px-2.5 py-2 text-xs break-words text-destructive select-text">
+                        {error}
+                    </p>}
+                    {loaded && groups.length === 0 && <p className="px-2 py-1 text-xs text-muted-foreground">
+                        No workspaces yet.
+                    </p>}
+                    {groups.map((g) => (
+                        <section key={g.key} className="mb-1">
+                            <div title={`${g.repo} (${g.profile})`}
+                                 className="group/repo flex h-7 cursor-default items-center gap-1.5 rounded-md pr-1 pl-1.5 transition-colors hover:bg-sidebar-accent/50"
+                                 onClick={() => setCollapsed((c) => ({...c, [g.key]: !c[g.key]}))}>
+                                <ChevronRight className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform',
+                                    !collapsed[g.key] && 'rotate-90')}/>
+                                <span className="min-w-0 flex-1 truncate font-medium">{repoName(g.repo)}</span>
+                                <Badge variant="outline" className="h-4 rounded-sm px-1 text-[10px] text-muted-foreground uppercase">
+                                    {g.profile}
+                                </Badge>
+                                <span className="w-4 text-center text-xs text-muted-foreground tabular-nums group-hover/repo:hidden">
+                                    {g.list.length}
+                                </span>
+                                <Button variant="ghost" size="icon-xs" title={`New workspace in ${g.repo}`}
+                                        className="hidden text-muted-foreground group-hover/repo:flex"
+                                        onClick={(e) => { e.stopPropagation(); setNewFor({profile: g.profile, repo: g.repo}) }}>
+                                    <Plus/>
+                                </Button>
+                            </div>
+                            {!collapsed[g.key] && <ul className="mt-0.5 grid gap-px">
+                                {g.list.map((w) => w.status === 'creating' ? row(w) : (
+                                    <ContextMenu key={w.name}>
+                                        <ContextMenuTrigger asChild>{row(w)}</ContextMenuTrigger>
+                                        <ContextMenuContent className="min-w-44">
+                                            <MenuItems items={menuItems(w)} kind="context"/>
+                                        </ContextMenuContent>
+                                    </ContextMenu>
+                                ))}
+                            </ul>}
+                        </section>
                     ))}
-                    {openable && <>
-                        <button className="new-tab" title="New agent (⌘T)" onClick={() => newAgent(openable)}>+</button>
-                        <button className="new-tab shell" title="New shell (⌃`)" onClick={() => newShell(openable)}>&gt;_</button>
-                    </>}
+                </div>
+            </aside>
+            <main className="flex min-w-0 flex-1 flex-col bg-background">
+                <nav className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b px-2 [--wails-draggable:drag] [&::-webkit-scrollbar]:hidden">
+                    {visible.map((t) => {
+                        const Icon = tabIcons[t.kind]
+                        const isActive = t.key === activeId
+                        return (
+                            <div key={t.key} onClick={() => activate(t)}
+                                 className={cn('group/tab flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-md border pr-1 pl-2.5 whitespace-nowrap transition-colors [--wails-draggable:no-drag]',
+                                     isActive ? 'border-border bg-card text-foreground shadow-xs'
+                                         : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground')}>
+                                <Icon className={cn('size-3.5', !t.term && 'opacity-50')}/>
+                                <span className={cn(!t.term && 'opacity-60')}>{t.title}</span>
+                                <button title="Close (⌘W)" onClick={(e) => { e.stopPropagation(); close(t) }}
+                                        className={cn('flex size-5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground',
+                                            !isActive && 'invisible group-hover/tab:visible')}>
+                                    <X className="size-3"/>
+                                </button>
+                            </div>
+                        )
+                    })}
+                    {openable && <div className="flex shrink-0 items-center">
+                        <Tip label="New agent" keys="⌘T">
+                            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => newAgent(openable)}>
+                                <Plus/>
+                            </Button>
+                        </Tip>
+                        <Tip label="New shell" keys="⌃`">
+                            <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => newShell(openable)}>
+                                <SquareTerminal/>
+                            </Button>
+                        </Tip>
+                    </div>}
                 </nav>
-                <div className="panes">
-                    {visible.length === 0 && <div className="empty">
-                        {current ? 'No open tabs. Press + (⌘T) for an agent or >_ (⌃`) for a shell.'
+                {/* isolate: xterm's layers set z-indexes; keep them below menus and dialogs. */}
+                <div className="relative isolate min-h-0 flex-1">
+                    {visible.length === 0 && <Empty>
+                        {current ? <>No open tabs. Start an agent with <Kbd>⌘T</Kbd> or a shell with <Kbd>⌃`</Kbd>.</>
                             : 'Pick a workspace from the sidebar.'}
-                    </div>}
-                    {activeTab && !activeTab.term && <div className="empty">
+                    </Empty>}
+                    {activeTab && !activeTab.term && <Empty>
                         {current?.status === 'running' ? 'Attaching…' : 'Stopped. Click the workspace or a tab to start it and resume.'}
-                    </div>}
+                    </Empty>}
                     {tabs.map((t) => t.term && (
                         <TerminalView key={t.term.id} url={t.term.url} active={t.key === activeId} theme={theme.terminal}
                                       onExit={t.kind === 'create' ? (code) => created(t, code) : undefined}/>
                     ))}
                 </div>
             </main>
-            {menu && <Menu x={menu.x} y={menu.y} items={menuItems(menu.w)} onClose={closeMenu}/>}
             {newFor && <NewWorkspace initial={newFor} onCreate={create} onCancel={() => setNewFor(null)}/>}
             {showAppearance &&
                 <Appearance settings={settings} onChange={setSettings} onClose={() => setShowAppearance(false)}/>}
+        </div>
+    )
+}
+
+function Empty({children}: {children: ReactNode}) {
+    return (
+        <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-muted-foreground">
+            <p className="flex flex-wrap items-center justify-center gap-1">{children}</p>
         </div>
     )
 }

@@ -4,22 +4,23 @@ import {WindowSetBackgroundColour} from '../wailsjs/runtime/runtime'
 
 export type Appearance = 'light' | 'dark'
 
+// The shadcn tokens a theme sets; the -foreground pairs not listed here follow foreground.
 type UI = {
-    bg: string       // main area and terminals
-    panel: string    // sidebar
-    bar: string      // tab bar
-    border: string
-    text: string
-    muted: string
-    accent: string   // focus and links
-    mark: string     // active tab indicator
+    background: string // main area and terminals
+    foreground: string
+    card: string       // active tab, menus, dialogs
+    sidebar: string
+    selected: string   // selected sidebar row and menu highlight
     hover: string
-    active: string
+    muted: string      // secondary text
     primary: string
     primaryText: string
-    ok: string
-    err: string
+    border: string
+    input: string
+    destructive: string
 }
+
+type Ansi = [string, string, string, string, string, string, string, string]
 
 export type Theme = {
     id: string
@@ -29,60 +30,90 @@ export type Theme = {
     terminal: ITheme
 }
 
-type Ansi = [string, string, string, string, string, string, string, string]
-
-// Scrollbar colors come from the muted text color; ANSI order is black, red, green, yellow, blue, magenta, cyan, white.
-function terminal(ui: UI, normal: Ansi, bright: Ansi, selection: string): ITheme {
+// ANSI order is black, red, green, yellow, blue, magenta, cyan, white.
+function terminal(ui: UI, normal: Ansi, bright: Ansi, selection: string, text = ui.foreground): ITheme {
     const names = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'] as const
     const ansi = Object.fromEntries(names.flatMap((n, i) => [
         [n, normal[i]],
         ['bright' + n[0].toUpperCase() + n.slice(1), bright[i]],
     ]))
     return {
-        background: ui.bg,
-        foreground: ui.text,
-        cursor: ui.text,
-        cursorAccent: ui.bg,
+        background: ui.background,
+        foreground: text,
+        cursor: text,
+        cursorAccent: ui.background,
         selectionBackground: selection,
         scrollbarSliderBackground: ui.muted + '33',
         scrollbarSliderHoverBackground: ui.muted + '66',
         scrollbarSliderActiveBackground: ui.muted + '88',
-        overviewRulerBorder: ui.bg,
+        overviewRulerBorder: ui.background,
         ...ansi,
     }
 }
 
-// Palettes from draculatheme.com/spec, liviuschera/noctis (lux.json), and
-// primer/github-vscode-theme with @primer/primitives 7.10.0.
+// Gruvbox from Zed (zed-industries/zed assets/themes/gruvbox, MIT); the others from
+// draculatheme.com/spec, liviuschera/noctis (lux.json), and primer/github-vscode-theme
+// with @primer/primitives 7.10.0.
+const gruvboxDark: UI = {
+    background: '#282828', foreground: '#fbf1c7', card: '#3a3735', sidebar: '#3a3735',
+    selected: '#5b524c', hover: '#494340', muted: '#c5b597', primary: '#83a598', primaryText: '#282828',
+    border: '#494340', input: '#5b534d', destructive: '#fb4a35',
+}
+
+const gruvboxLight: UI = {
+    background: '#fbf1c7', foreground: '#282828', card: '#ecddb4', sidebar: '#ecddb4',
+    selected: '#c8b899', hover: '#ddcca7', muted: '#5f5650', primary: '#0b6678', primaryText: '#fbf1c7',
+    border: '#ddcca7', input: '#c8b899', destructive: '#9d0308',
+}
+
+const gruvboxDarkSoft: UI = {...gruvboxDark, background: '#32302f', card: '#3b3735', sidebar: '#3b3735'}
+
+const gruvboxLightSoft: UI = {...gruvboxLight, background: '#f2e5bc', card: '#ecdcb3', sidebar: '#ecdcb3'}
+
+// Zed gives the Soft variants the same terminal colors.
+const gruvboxDarkAnsi: [Ansi, Ansi] = [
+    ['#282828', '#cc241d', '#98971a', '#d79921', '#458588', '#b16286', '#689d6a', '#a89984'],
+    ['#928374', '#fb4934', '#b8bb26', '#fabd2f', '#83a598', '#d3869b', '#8ec07c', '#fbf1c7'],
+]
+
+const gruvboxLightAnsi: [Ansi, Ansi] = [
+    ['#fbf1c7', '#cc241d', '#98971a', '#d79921', '#458588', '#b16286', '#689d6a', '#7c6f64'],
+    ['#928374', '#9d0006', '#79740e', '#b57614', '#076678', '#8f3f71', '#427b58', '#282828'],
+]
+
 const dracula: UI = {
-    bg: '#282a36', panel: '#21222c', bar: '#191a21', border: '#191a21',
-    text: '#f8f8f2', muted: '#6272a4', accent: '#bd93f9', mark: '#ff79c6',
-    hover: '#44475a75', active: '#44475a', primary: '#bd93f9', primaryText: '#282a36',
-    ok: '#50fa7b', err: '#ff5555',
+    background: '#282a36', foreground: '#f8f8f2', card: '#21222c', sidebar: '#21222c',
+    selected: '#44475a', hover: '#44475a75', muted: '#6272a4', primary: '#bd93f9', primaryText: '#282a36',
+    border: '#191a21', input: '#44475a', destructive: '#ff5555',
 }
 
 const noctisLux: UI = {
-    bg: '#fef8ec', panel: '#f9f1e1', bar: '#f0e9d6', border: '#e6d7b2',
-    text: '#005661', muted: '#888477', accent: '#0099ad', mark: '#00c6e0',
-    hover: '#0099ad21', active: '#d5eef1', primary: '#009999', primaryText: '#f1f1f1',
-    ok: '#00b368', err: '#e34e1c',
+    background: '#fef8ec', foreground: '#005661', card: '#f9f1e1', sidebar: '#f9f1e1',
+    selected: '#d5eef1', hover: '#0099ad21', muted: '#888477', primary: '#009999', primaryText: '#f1f1f1',
+    border: '#e6d7b2', input: '#e6d7b2', destructive: '#e34e1c',
 }
 
 const githubLight: UI = {
-    bg: '#ffffff', panel: '#f6f8fa', bar: '#f6f8fa', border: '#d0d7de',
-    text: '#1f2328', muted: '#656d76', accent: '#0969da', mark: '#fd8c73',
-    hover: 'rgba(234,238,242,0.5)', active: 'rgba(175,184,193,0.2)', primary: '#1f883d', primaryText: '#ffffff',
-    ok: '#1a7f37', err: '#cf222e',
+    background: '#ffffff', foreground: '#1f2328', card: '#f6f8fa', sidebar: '#f6f8fa',
+    selected: 'rgba(175,184,193,0.2)', hover: 'rgba(234,238,242,0.5)', muted: '#656d76', primary: '#1f883d',
+    primaryText: '#ffffff', border: '#d0d7de', input: '#d0d7de', destructive: '#cf222e',
 }
 
 const githubDark: UI = {
-    bg: '#0d1117', panel: '#010409', bar: '#010409', border: '#30363d',
-    text: '#e6edf3', muted: '#7d8590', accent: '#2f81f7', mark: '#f78166',
-    hover: 'rgba(110,118,129,0.1)', active: 'rgba(110,118,129,0.4)', primary: '#238636', primaryText: '#ffffff',
-    ok: '#3fb950', err: '#f85149',
+    background: '#0d1117', foreground: '#e6edf3', card: '#161b22', sidebar: '#010409',
+    selected: 'rgba(110,118,129,0.4)', hover: 'rgba(110,118,129,0.1)', muted: '#7d8590', primary: '#238636',
+    primaryText: '#ffffff', border: '#30363d', input: '#30363d', destructive: '#f85149',
 }
 
 export const themes: Theme[] = [
+    {
+        id: 'gruvbox-dark-soft', name: 'Gruvbox Dark Soft', appearance: 'dark', ui: gruvboxDarkSoft,
+        terminal: terminal(gruvboxDarkSoft, ...gruvboxDarkAnsi, '#83a5983d', '#ebdbb2'),
+    },
+    {
+        id: 'gruvbox-dark', name: 'Gruvbox Dark', appearance: 'dark', ui: gruvboxDark,
+        terminal: terminal(gruvboxDark, ...gruvboxDarkAnsi, '#83a5983d', '#ebdbb2'),
+    },
     {
         id: 'dracula', name: 'Dracula', appearance: 'dark', ui: dracula,
         terminal: terminal(dracula,
@@ -96,6 +127,14 @@ export const themes: Theme[] = [
             ['#484f58', '#ff7b72', '#3fb950', '#d29922', '#58a6ff', '#bc8cff', '#39c5cf', '#b1bac4'],
             ['#6e7681', '#ffa198', '#56d364', '#e3b341', '#79c0ff', '#d2a8ff', '#56d4dd', '#ffffff'],
             'rgba(56,139,253,0.4)'),
+    },
+    {
+        id: 'gruvbox-light-soft', name: 'Gruvbox Light Soft', appearance: 'light', ui: gruvboxLightSoft,
+        terminal: terminal(gruvboxLightSoft, ...gruvboxLightAnsi, '#0b66783d'),
+    },
+    {
+        id: 'gruvbox-light', name: 'Gruvbox Light', appearance: 'light', ui: gruvboxLight,
+        terminal: terminal(gruvboxLight, ...gruvboxLightAnsi, '#0b66783d'),
     },
     {
         id: 'noctis-lux', name: 'Noctis Lux', appearance: 'light', ui: noctisLux,
@@ -121,7 +160,7 @@ export type ThemeSettings = {
     dark: string
 }
 
-const defaults: ThemeSettings = {mode: 'system', light: 'noctis-lux', dark: 'dracula'}
+const defaults: ThemeSettings = {mode: 'system', light: 'gruvbox-light-soft', dark: 'gruvbox-dark-soft'}
 const storageKey = 'agentctl.theme'
 const query = window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -137,16 +176,38 @@ const byId = (id: string, appearance: Appearance) =>
     themes.find((t) => t.id === id && t.appearance === appearance) ??
     themes.find((t) => t.id === defaults[appearance])!
 
-const cssVar = (key: string) => '--' + key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())
-
+// Overrides the fallback tokens in index.css.
 function apply(theme: Theme) {
-    const root = document.documentElement.style
-    for (const [key, value] of Object.entries(theme.ui)) root.setProperty(cssVar(key), value)
-    root.setProperty('color-scheme', theme.appearance)
+    const {ui} = theme
+    const vars: Record<string, string> = {
+        background: ui.background, foreground: ui.foreground,
+        card: ui.card, 'card-foreground': ui.foreground, popover: ui.card, 'popover-foreground': ui.foreground,
+        primary: ui.primary, 'primary-foreground': ui.primaryText,
+        secondary: ui.card, 'secondary-foreground': ui.foreground,
+        muted: ui.hover, 'muted-foreground': ui.muted,
+        accent: ui.selected, 'accent-foreground': ui.foreground,
+        destructive: ui.destructive, border: ui.border, input: ui.input, ring: ui.primary,
+        sidebar: ui.sidebar, 'sidebar-foreground': ui.foreground,
+        'sidebar-primary': ui.primary, 'sidebar-primary-foreground': ui.primaryText,
+        'sidebar-accent': ui.selected, 'sidebar-accent-foreground': ui.foreground,
+        'sidebar-border': ui.border, 'sidebar-ring': ui.primary,
+    }
+    const root = document.documentElement
+    for (const [key, value] of Object.entries(vars)) root.style.setProperty('--' + key, value)
+    root.classList.toggle('dark', theme.appearance === 'dark')
+    root.style.setProperty('color-scheme', theme.appearance)
     // Shown behind the webview while the window resizes.
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(theme.ui.bg.slice(i, i + 2), 16))
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(ui.background.slice(i, i + 2), 16))
     WindowSetBackgroundColour(r, g, b, 255)
 }
+
+const resolve = (settings: ThemeSettings, systemDark: boolean) => {
+    const appearance: Appearance = settings.mode === 'system' ? (systemDark ? 'dark' : 'light') : settings.mode
+    return byId(settings[appearance], appearance)
+}
+
+// Before React renders, so the first paint already has the saved theme.
+apply(resolve(load(), query.matches))
 
 export function useTheme() {
     const [settings, setSettings] = useState(load)
@@ -158,8 +219,7 @@ export function useTheme() {
         return () => query.removeEventListener('change', onChange)
     }, [])
 
-    const appearance: Appearance = settings.mode === 'system' ? (systemDark ? 'dark' : 'light') : settings.mode
-    const theme = byId(settings[appearance], appearance)
+    const theme = resolve(settings, systemDark)
 
     useLayoutEffect(() => apply(theme), [theme])
     useEffect(() => {

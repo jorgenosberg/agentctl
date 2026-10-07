@@ -1,54 +1,27 @@
-import {useEffect, useRef} from 'react'
+import {Fragment} from 'react'
+import type {LucideIcon} from 'lucide-react'
+import {ContextMenuItem, ContextMenuSeparator} from '@/components/ui/context-menu'
+import {DropdownMenuItem, DropdownMenuSeparator} from '@/components/ui/dropdown-menu'
 
 export type MenuItem = {
     label: string
+    icon: LucideIcon
     onClick: () => void
     danger?: boolean
     title?: string
 }
 
-type Props = {
-    x: number
-    y: number
-    items: MenuItem[]
-    onClose: () => void
-}
-
-export function Menu({x, y, items, onClose}: Props) {
-    const ref = useRef<HTMLDivElement>(null)
-
-    useEffect(() => {
-        const down = (e: MouseEvent) => {
-            if (!ref.current?.contains(e.target as Node)) onClose()
-        }
-        const key = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
-        }
-        window.addEventListener('mousedown', down)
-        window.addEventListener('keydown', key)
-        window.addEventListener('blur', onClose)
-        return () => {
-            window.removeEventListener('mousedown', down)
-            window.removeEventListener('keydown', key)
-            window.removeEventListener('blur', onClose)
-        }
-    }, [onClose])
-
-    // Keep it on screen when opened near the bottom or right edge.
-    const style = {
-        left: Math.min(x, window.innerWidth - 180),
-        top: Math.min(y, window.innerHeight - items.length * 28 - 12),
-    }
-
-    return (
-        <div ref={ref} className="menu" style={style} role="menu">
-            {items.map((item) => (
-                <button key={item.label} role="menuitem" title={item.title}
-                        className={item.danger ? 'danger' : ''}
-                        onClick={() => { onClose(); item.onClick() }}>
-                    {item.label}
-                </button>
-            ))}
-        </div>
-    )
+// The same items render in the ⋯ dropdown and the right-click menu; a separator goes before danger items.
+export function MenuItems({items, kind}: {items: MenuItem[], kind: 'dropdown' | 'context'}) {
+    const [Item, Separator] = kind === 'dropdown'
+        ? [DropdownMenuItem, DropdownMenuSeparator] as const
+        : [ContextMenuItem, ContextMenuSeparator] as const
+    return items.map(({label, icon: Icon, onClick, danger, title}, i) => (
+        <Fragment key={label}>
+            {danger && i > 0 && <Separator/>}
+            <Item variant={danger ? 'destructive' : 'default'} title={title} onSelect={onClick}>
+                <Icon/>{label}
+            </Item>
+        </Fragment>
+    ))
 }

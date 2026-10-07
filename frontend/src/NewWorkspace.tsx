@@ -1,6 +1,11 @@
-import {FormEvent, useEffect, useState} from 'react'
+import {FormEvent, useEffect, useRef, useState} from 'react'
 import {WorkspaceOptions} from '../wailsjs/go/main/App'
 import {agentsbx} from '../wailsjs/go/models'
+import {Button} from '@/components/ui/button'
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
+import {Input} from '@/components/ui/input'
+import {Label} from '@/components/ui/label'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
 
 type Props = {
     initial: {profile: string, repo: string}
@@ -13,6 +18,8 @@ export function NewWorkspace({initial, onCreate, onCancel}: Props) {
     const [agents, setAgents] = useState<string[]>([])
     const [error, setError] = useState<string | null>(null)
     const [spec, setSpec] = useState({profile: initial.profile, agent: '', repo: initial.repo, branch: '', workspace: ''})
+    const repoRef = useRef<HTMLInputElement>(null)
+    const branchRef = useRef<HTMLInputElement>(null)
 
     useEffect(() => {
         WorkspaceOptions()
@@ -24,50 +31,67 @@ export function NewWorkspace({initial, onCreate, onCancel}: Props) {
             .catch((e) => setError(String(e)))
     }, [])
 
-    const set = (key: keyof typeof spec) => (e: {target: {value: string}}) =>
-        setSpec((s) => ({...s, [key]: e.target.value.trim()}))
+    const set = (key: keyof typeof spec) => (value: string) => setSpec((s) => ({...s, [key]: value.trim()}))
 
     const submit = (e: FormEvent) => {
         e.preventDefault()
         onCreate(agentsbx.Spec.createFrom(spec))
     }
 
-    return (
-        <div className="modal-backdrop" onClick={onCancel}>
-            <form className="modal" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-                <h2>New workspace</h2>
-                {error && <div className="error">{error}</div>}
-                <label>
-                    Profile
-                    <select value={spec.profile} onChange={set('profile')}>
-                        {profiles.map((p) => <option key={p}>{p}</option>)}
-                    </select>
-                </label>
-                <label>
-                    Agent
-                    <select value={spec.agent} onChange={set('agent')}>
-                        {agents.map((a) => <option key={a}>{a}</option>)}
-                    </select>
-                </label>
-                <label>
-                    Repo
-                    <input value={spec.repo} onChange={set('repo')} placeholder="owner/repo" required
-                           pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+" autoFocus={!initial.repo}/>
-                </label>
-                <label>
-                    Branch
-                    <input value={spec.branch} onChange={set('branch')} placeholder="feat/something (optional)"
-                           autoFocus={!!initial.repo} pattern="[A-Za-z0-9_][A-Za-z0-9._/\-]*"/>
-                </label>
-                <label>
-                    Workspace
-                    <input value={spec.workspace} onChange={set('workspace')} placeholder="defaults to the branch"/>
-                </label>
-                <div className="modal-actions">
-                    <button type="button" onClick={onCancel}>Cancel</button>
-                    <button type="submit" className="primary" disabled={!spec.profile || !spec.agent}>Create</button>
-                </div>
-            </form>
+    const choice = (key: 'profile' | 'agent', label: string, options: string[]) => (
+        <div className="grid gap-2">
+            <Label htmlFor={key}>{label}</Label>
+            <Select value={spec[key]} onValueChange={set(key)}>
+                <SelectTrigger id={key} className="w-full"><SelectValue/></SelectTrigger>
+                <SelectContent>
+                    {options.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+                </SelectContent>
+            </Select>
         </div>
+    )
+
+    return (
+        <Dialog open onOpenChange={(open) => !open && onCancel()}>
+            <DialogContent className="sm:max-w-md" onOpenAutoFocus={(e) => {
+                // The repo is usually prefilled from its group, so start at the branch then.
+                e.preventDefault()
+                ;(initial.repo ? branchRef : repoRef).current?.focus()
+            }}>
+                <form onSubmit={submit} className="grid gap-5">
+                    <DialogHeader>
+                        <DialogTitle>New workspace</DialogTitle>
+                        <DialogDescription>Each workspace is a sandbox with its own clone of the repo.</DialogDescription>
+                    </DialogHeader>
+                    {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive select-text">{error}</p>}
+                    <div className="grid grid-cols-2 gap-3">
+                        {choice('profile', 'Profile', profiles)}
+                        {choice('agent', 'Agent', agents)}
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="repo">Repo</Label>
+                        <Input id="repo" ref={repoRef} value={spec.repo} onChange={(e) => set('repo')(e.target.value)}
+                               placeholder="owner/repo" required pattern="[A-Za-z0-9_.\-]+/[A-Za-z0-9_.\-]+"
+                               className="font-mono"/>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-2">
+                            <Label htmlFor="branch">Branch</Label>
+                            <Input id="branch" ref={branchRef} value={spec.branch}
+                                   onChange={(e) => set('branch')(e.target.value)} placeholder="optional"
+                                   pattern="[A-Za-z0-9_][A-Za-z0-9._/\-]*" className="font-mono"/>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="workspace">Workspace</Label>
+                            <Input id="workspace" value={spec.workspace} onChange={(e) => set('workspace')(e.target.value)}
+                                   placeholder="defaults to branch" className="font-mono"/>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={onCancel}>Cancel</Button>
+                        <Button type="submit" disabled={!spec.profile || !spec.agent}>Create</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     )
 }

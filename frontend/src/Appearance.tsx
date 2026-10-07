@@ -1,4 +1,10 @@
+import {Monitor, Moon, Sun} from 'lucide-react'
 import {Appearance as Kind, Mode, themes, ThemeSettings} from './themes'
+import {Button} from '@/components/ui/button'
+import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle} from '@/components/ui/dialog'
+import {Label} from '@/components/ui/label'
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
+import {ToggleGroup, ToggleGroupItem} from '@/components/ui/toggle-group'
 
 type Props = {
     settings: ThemeSettings
@@ -6,31 +12,49 @@ type Props = {
     onClose: () => void
 }
 
+const modes: {mode: Mode, label: string, icon: typeof Sun}[] = [
+    {mode: 'system', label: 'System', icon: Monitor},
+    {mode: 'light', label: 'Light', icon: Sun},
+    {mode: 'dark', label: 'Dark', icon: Moon},
+]
+
 export function Appearance({settings, onChange, onClose}: Props) {
     const select = (appearance: Kind) => (
-        <select value={settings[appearance]} onChange={(e) => onChange({...settings, [appearance]: e.target.value})}>
-            {themes.filter((t) => t.appearance === appearance).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select>
+        <div className="grid gap-2">
+            <Label htmlFor={`theme-${appearance}`}>{appearance === 'light' ? 'Light' : 'Dark'} theme</Label>
+            <Select value={settings[appearance]} onValueChange={(v) => onChange({...settings, [appearance]: v})}>
+                <SelectTrigger id={`theme-${appearance}`} className="w-full"><SelectValue/></SelectTrigger>
+                <SelectContent>
+                    {themes.filter((t) => t.appearance === appearance)
+                        .map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                </SelectContent>
+            </Select>
+        </div>
     )
 
     return (
-        <div className="modal-backdrop" onClick={onClose}>
-            <div className="modal" onClick={(e) => e.stopPropagation()}>
-                <h2>Appearance</h2>
-                <div className="segmented">
-                    {(['system', 'light', 'dark'] as Mode[]).map((m) => (
-                        <button key={m} className={settings.mode === m ? 'selected' : ''}
-                                onClick={() => onChange({...settings, mode: m})}>
-                            {m[0].toUpperCase() + m.slice(1)}
-                        </button>
-                    ))}
+        <Dialog open onOpenChange={(open) => !open && onClose()}>
+            <DialogContent className="sm:max-w-sm">
+                <DialogHeader>
+                    <DialogTitle>Appearance</DialogTitle>
+                    <DialogDescription>Each theme colors the whole app, terminals included.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-5">
+                    <ToggleGroup type="single" variant="outline" className="w-full" value={settings.mode}
+                                 onValueChange={(m) => m && onChange({...settings, mode: m as Mode})}>
+                        {modes.map(({mode, label, icon: Icon}) => (
+                            <ToggleGroupItem key={mode} value={mode} className="flex-1">
+                                <Icon/>{label}
+                            </ToggleGroupItem>
+                        ))}
+                    </ToggleGroup>
+                    {select('light')}
+                    {select('dark')}
                 </div>
-                <label>Light theme{select('light')}</label>
-                <label>Dark theme{select('dark')}</label>
-                <div className="modal-actions">
-                    <button className="primary" onClick={onClose}>Done</button>
-                </div>
-            </div>
-        </div>
+                <DialogFooter>
+                    <Button onClick={onClose}>Done</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     )
 }
