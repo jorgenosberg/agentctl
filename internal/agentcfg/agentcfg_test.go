@@ -58,7 +58,7 @@ func TestWriteTarFollowsSymlinks(t *testing.T) {
 		}
 		names = append(names, h.Name)
 	}
-	want := []string{"commit/","commit/SKILL.md", "commit/ref/", "commit/ref/a.md"}
+	want := []string{"commit/", "commit/SKILL.md", "commit/ref/", "commit/ref/a.md"}
 	if !slices.Equal(names, want) {
 		t.Fatalf("got %v, want %v", names, want)
 	}
