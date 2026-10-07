@@ -3,8 +3,14 @@ import {ITheme, Terminal} from '@xterm/xterm'
 import {FitAddon} from '@xterm/addon-fit'
 import {WebglAddon} from '@xterm/addon-webgl'
 import {ClipboardAddon, ClipboardSelectionType} from '@xterm/addon-clipboard'
-import {ClipboardSetText} from '../wailsjs/runtime/runtime'
+import {WebLinksAddon} from '@xterm/addon-web-links'
+import {BrowserOpenURL, ClipboardSetText} from '../wailsjs/runtime/runtime'
 import '@xterm/xterm/css/xterm.css'
+
+// ⌘-click, since a plain click goes to TUIs with mouse mode on. xterm's default uses window.open, which Wails ignores.
+const openLink = (e: MouseEvent, uri: string) => {
+    if (e.metaKey) BrowserOpenURL(uri)
+}
 
 type Props = {
     url: string
@@ -28,6 +34,8 @@ export function TerminalView({url, active, theme, onExit}: Props) {
             cursorBlink: true,
             // tmux has mouse mode on; Option-drag still selects text.
             macOptionClickForcesSelection: true,
+            // OSC 8 hyperlinks; plain-text URLs go through WebLinksAddon.
+            linkHandler: {activate: openLink},
             theme,
         })
         termRef.current = term
@@ -39,6 +47,7 @@ export function TerminalView({url, active, theme, onExit}: Props) {
         const webgl = new WebglAddon()
         webgl.onContextLoss(() => webgl.dispose())
         term.loadAddon(webgl)
+        term.loadAddon(new WebLinksAddon(openLink))
         // OSC 52 from tmux copies. Wails writes the clipboard from Go, since the web API needs a user gesture.
         // Reads are refused so the sandbox can't see the host clipboard.
         term.loadAddon(new ClipboardAddon(undefined, {
