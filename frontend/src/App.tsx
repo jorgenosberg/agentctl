@@ -406,7 +406,7 @@ export default function App() {
         <div className="flex h-full">
             <aside className="flex w-64 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
                 {/* Title bar is hidden; this row sits beside the traffic lights and drags the window. */}
-                <header className="flex h-11 shrink-0 items-center justify-end gap-0.5 pr-2 pl-20 [--wails-draggable:drag]">
+                <header className="flex h-8 shrink-0 items-center justify-end gap-0.5 pr-2 pl-20 [--wails-draggable:drag]">
                     <Tip label="New workspace">
                         <Button variant="ghost" size="icon-sm" onClick={() => setNewFor({profile: '', repo: ''})}><Plus/></Button>
                     </Tip>
@@ -459,13 +459,13 @@ export default function App() {
                 </div>
             </aside>
             <main className="flex min-w-0 flex-1 flex-col bg-background">
-                <nav className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b px-2 [--wails-draggable:drag] [&::-webkit-scrollbar]:hidden">
+                <nav className="flex h-8 shrink-0 items-center gap-1 overflow-x-auto border-b px-2 [--wails-draggable:drag] [&::-webkit-scrollbar]:hidden">
                     {visible.map((t) => {
                         const Icon = tabIcons[t.kind]
                         const isActive = t.key === activeId
                         return (
                             <div key={t.key} onClick={() => activate(t)}
-                                 className={cn('group/tab flex h-7 shrink-0 cursor-default items-center gap-1.5 rounded-md border pr-1 pl-2.5 whitespace-nowrap transition-colors [--wails-draggable:no-drag]',
+                                 className={cn('group/tab flex h-6 shrink-0 cursor-default items-center gap-1.5 rounded-md border pr-1 pl-2.5 whitespace-nowrap transition-colors [--wails-draggable:no-drag]',
                                      isActive ? 'border-border bg-card text-foreground shadow-xs'
                                          : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground')}>
                                 <Icon className={cn('size-3.5', !t.term && 'opacity-50')}/>

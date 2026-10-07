@@ -52,7 +52,7 @@ func main() {
 		AssetServer:      &assetserver.Options{Assets: assets},
 		Menu:             appMenu,
 		BackgroundColour: &options.RGBA{R: 40, G: 42, B: 54, A: 255}, // Dracula until the frontend applies the theme
-		Mac:              &mac.Options{TitleBar: mac.TitleBarHiddenInset()},
+		Mac:              &mac.Options{TitleBar: mac.TitleBarHidden()},
 		OnStartup:        app.startup,
 		OnShutdown:       app.shutdown,
 		Bind:             []any{app},
