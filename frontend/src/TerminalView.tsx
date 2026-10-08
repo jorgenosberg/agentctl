@@ -32,7 +32,7 @@ export function TerminalView({url, active, theme, onExit}: Props) {
             fontFamily: '"JetBrainsMono Nerd Font", "JetBrains Mono", Menlo, monospace',
             fontSize: 12,
             cursorBlink: true,
-            // tmux has mouse mode on; Option-drag still selects text.
+            // Agent TUIs turn mouse mode on; Option-drag still selects text.
             macOptionClickForcesSelection: true,
             // OSC 8 hyperlinks; plain-text URLs go through WebLinksAddon.
             linkHandler: {activate: openLink},
@@ -48,12 +48,12 @@ export function TerminalView({url, active, theme, onExit}: Props) {
         webgl.onContextLoss(() => webgl.dispose())
         term.loadAddon(webgl)
         term.loadAddon(new WebLinksAddon(openLink))
-        // OSC 52 from tmux copies. Wails writes the clipboard from Go, since the web API needs a user gesture.
+        // OSC 52 from programs in the sandbox copies. Wails writes the clipboard from Go, since the web API needs a user gesture.
         // Reads are refused so the sandbox can't see the host clipboard.
         term.loadAddon(new ClipboardAddon(undefined, {
             readText: () => '',
             writeText: (selection: ClipboardSelectionType, text: string) => {
-                // tmux sends an empty selection ("52;;..."), which xterm treats as the default.
+                // An empty selection ("52;;...") means the default, which xterm reports as ''.
                 const s = String(selection)
                 if (s === '' || s.includes('c') || s.includes('s')) ClipboardSetText(text).catch(() => {})
             },

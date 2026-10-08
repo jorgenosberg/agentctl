@@ -20,7 +20,7 @@ func New() *Client {
 	return &Client{Bin: "sbx"}
 }
 
-// Stop shuts the sandbox VM down, ending its tmux sessions. sbx exec starts it again.
+// Stop shuts the sandbox VM down, ending its ptyd sessions. sbx exec starts it again.
 func (c *Client) Stop(ctx context.Context, name string) error {
 	_, err := c.output(ctx, "stop", name)
 	return err
@@ -92,50 +92,8 @@ func kitCommand(data []byte) ([]string, error) {
 	return append(kit.Sandbox.Entrypoint, kit.Sandbox.Command.Default...), nil
 }
 
-// tmuxConf applies when the agentctl tmux server starts. escape-time 0 so Esc
-// reaches the agent immediately; mouse on so the wheel scrolls tmux history.
-// set-clipboard sends copies (tmux's and the agent's) to the app as OSC 52.
-// A drag copies but keeps the selection visible; a click leaves copy mode.
-const tmuxConf = `set -g status off
-set -s escape-time 0
-set -g mouse on
-set -g history-limit 50000
-set -g default-terminal tmux-256color
-set -as terminal-features ',xterm-256color:RGB'
-set -as terminal-features ',xterm-256color:clipboard'
-set -g set-clipboard on
-bind -T copy-mode MouseDragEnd1Pane send -X copy-selection-no-clear
-bind -T copy-mode-vi MouseDragEnd1Pane send -X copy-selection-no-clear
-bind -T copy-mode MouseDown1Pane select-pane \; send -X cancel
-bind -T copy-mode-vi MouseDown1Pane select-pane \; send -X cancel
-`
-
-// Attaches to tmux session $2, creating it with the remaining args as its command.
-// sbx exec sets no locale, so tmux would replace non-ASCII with "_" without LANG and -u.
-const tmuxScript = `export LANG=C.UTF-8
-conf=/tmp/agentctl.tmux.conf
-printf '%s' "$1" > "$conf"
-s=$2
-shift 2
-tmux -L agentctl -f "$conf" has-session -t "=$s" 2>/dev/null ||
-  tmux -L agentctl -f "$conf" new-session -d -s "$s" -- "$@"
-exec tmux -u -L agentctl attach -t "=$s"
-`
-
-// TmuxArgs returns the argv that attaches to a tmux session inside the
-// sandbox, starting it with command if it doesn't exist. The session survives
-// the sbx client exiting.
-func (c *Client) TmuxArgs(name, session string, command ...string) []string {
-	return append([]string{c.Bin, "exec", "-it", name, "sh", "-c", tmuxScript, "sh", tmuxConf, session}, command...)
-}
-
-func (c *Client) KillTmuxSession(ctx context.Context, name, session string) error {
-	_, err := c.output(ctx, "exec", name, "tmux", "-L", "agentctl", "kill-session", "-t", "="+session)
-	return err
-}
-
 // RunArgs returns the argv that starts the sandbox's agent. Each call starts a
-// new agent process; use TmuxArgs to reattach.
+// new agent process; use PtydArgs to reattach.
 func (c *Client) RunArgs(name string, agentArgs ...string) []string {
 	argv := []string{c.Bin, "run", "--name", name}
 	if len(agentArgs) > 0 {
