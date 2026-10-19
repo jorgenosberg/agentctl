@@ -1,12 +1,13 @@
 # agentctl
 
-Desktop app and CLI for running AI agent sessions in Docker Sandboxes (`sbx`) microVMs. Each workspace is its own sandbox with its own clone of the repo and a repo-scoped GitHub PAT. Sandboxes are created by [agentsbx](../agentsbx); skills come from [agentcfg](../agentcfg).
+Desktop app and CLI for running AI agent sessions in [Docker Sandboxes](https://docs.docker.com/ai/sandboxes/) (`sbx`) microVMs. Each workspace is its own sandbox with its own clone of the repo and a repo-scoped GitHub PAT. Sandboxes are created by [agentsbx](https://github.com/jorgenosberg/agentsbx); skills come from [agentcfg](https://github.com/jorgenosberg/agentcfg).
 
 ## Requirements
 
-- Go 1.25+, Bun 1.4+
-- `sbx`, `agentsbx`, and `agentcfg` on your login shell's PATH
-- Wails v2 CLI: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.14.0`
+- macOS on Apple Silicon. The in-sandbox session daemon is built for linux/arm64, and the app uses macOS window and clipboard behavior.
+- Go 1.26+, Bun 1.4+
+- `sbx`, `agentsbx`, and `agentcfg` on your login shell's PATH, with at least one agentsbx profile set up
+- Wails v2 CLI: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0`
 
 ## Use
 
@@ -16,16 +17,16 @@ make app          # build/bin/agentctl.app
 make cli          # bin/agentctl
 make ptyd         # agentctl-ptyd for the sandbox; the targets above run it first
 
-bin/agentctl new personal claude jorgenosberg/some-project -b feat/thing
+bin/agentctl new personal claude octocat/hello-world -b feat/thing
 bin/agentctl ls
-bin/agentctl attach example-corp-claude-some-repo
-bin/agentctl shell example-corp-claude-some-repo
-bin/agentctl skills example-corp-claude-some-repo
-bin/agentctl stop example-corp-claude-some-repo
-bin/agentctl rm example-corp-claude-some-repo
+bin/agentctl attach personal-claude-hello-world
+bin/agentctl shell personal-claude-hello-world
+bin/agentctl skills personal-claude-hello-world
+bin/agentctl stop personal-claude-hello-world
+bin/agentctl rm personal-claude-hello-world
 ```
 
-A workspace is one sandbox with its own clone and branch, so several agents can work on the same repo. "New" in the app (or `agentctl new`) runs `agentsbx -c` in a terminal tab, where you see the clone and any 1Password prompt. When it exits 0, the tab switches to the agent.
+A workspace is one sandbox with its own clone and branch, so several agents can work on the same repo. "New" in the app (or `agentctl new`) runs `agentsbx -c` in a terminal tab, where you see the clone and any prompt from the profile's token command. When it exits 0, the tab switches to the agent.
 
 The sidebar groups workspaces by profile and repo, using the records agentsbx keeps (`agentsbx ls --json`). Each repo holds up to five workspaces, and each workspace up to five tabs. A workspace's ⋯ menu (or right-click) opens another agent or shell, copies skills, stops, or archives it. Stop shuts the sandbox VM down, which ends its sessions. Archive asks first, then runs `agentsbx rm`, which deletes the sandbox, its clone, and its GitHub secret.
 
@@ -50,6 +51,10 @@ If a session has ended, for example because the VM stopped, reopening its tab st
 - `internal/term/`: PTY sessions served over a loopback WebSocket with a per-launch token. Terminal output doesn't go through the Wails event bridge. Sessions outlive their WebSocket and replay the last 256 KB on reconnect.
 - `internal/shellenv/`: copies PATH from the login shell, since apps launched from Finder get a minimal one.
 
-## Open questions
+## Terminal and clipboard
 
-- Notifications: watch the PTY stream for bell/OSC sequences, or have agent hooks write a status file.
+Programs in the sandbox can write the host clipboard through OSC 52, so copying from an agent's TUI works. Reads are refused, so the sandbox can't see what's on the host clipboard. Links open on ⌘-click, and only `http` and `https` links are opened.
+
+## License
+
+[MIT](LICENSE)
