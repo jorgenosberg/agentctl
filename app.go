@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -124,7 +125,7 @@ type WorkspaceOptions struct {
 }
 
 func (a *App) WorkspaceOptions() (WorkspaceOptions, error) {
-	profiles, err := a.agentsbx.Profiles()
+	profiles, err := a.agentsbx.Profiles(a.ctx)
 	if err != nil {
 		return WorkspaceOptions{}, err
 	}
@@ -184,6 +185,9 @@ func (a *App) ReopenTab(t state.Tab) (Terminal, error) {
 }
 
 func (a *App) attach(name, session, kind string) (Terminal, error) {
+	if err := errors.Join(sbx.CheckName(name), sbx.CheckName(session)); err != nil {
+		return Terminal{}, err
+	}
 	cmd := []string{"bash"}
 	if kind == "agent" {
 		agent, err := a.sbx.AgentCommand(a.ctx, name)

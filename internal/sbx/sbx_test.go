@@ -32,3 +32,14 @@ func TestKitCommand(t *testing.T) {
 		t.Fatal("want error for missing entrypoint")
 	}
 }
+
+func TestCheckName(t *testing.T) {
+	for name, ok := range map[string]bool{
+		"personal-claude-repo": true, "agent-1a2b": true, "a.b_c": true,
+		"": false, "-rf": false, "../x": false, "a/b": false, "a b": false,
+	} {
+		if err := CheckName(name); (err == nil) != ok {
+			t.Errorf("CheckName(%q) = %v", name, err)
+		}
+	}
+}

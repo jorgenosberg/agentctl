@@ -94,7 +94,7 @@ func main() {
 			Use:   "skills NAME",
 			Short: "Copy the skills agentcfg enables for the workspace's agent into its sandbox",
 			Long:  "Copy the skills agentcfg enables for the workspace's agent into its sandbox, replacing the last copy. Starts the sandbox if it's stopped.",
-			Args:  cobra.ExactArgs(1),
+			Args:  nameArgs(cobra.ExactArgs(1)),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				list, err := creator.List(cmd.Context())
 				if err != nil {
@@ -111,7 +111,7 @@ func main() {
 		&cobra.Command{
 			Use:   "stop NAME",
 			Short: "Stop a workspace's sandbox; attach starts it again, resuming a Claude conversation",
-			Args:  cobra.ExactArgs(1),
+			Args:  nameArgs(cobra.ExactArgs(1)),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				return client.Stop(cmd.Context(), args[0])
 			},
@@ -119,7 +119,7 @@ func main() {
 		&cobra.Command{
 			Use:   "rm NAME",
 			Short: "Archive a workspace: remove its sandbox, clone, and GitHub secret",
-			Args:  cobra.ExactArgs(1),
+			Args:  nameArgs(cobra.ExactArgs(1)),
 			RunE: func(_ *cobra.Command, args []string) error {
 				// agentsbx rm asks for confirmation through sbx.
 				return execve([]string{creator.Bin, "rm", args[0]})
@@ -129,7 +129,7 @@ func main() {
 			Use:   "attach NAME [-- AGENT_ARGS...]",
 			Short: "Attach to a sandbox's agent, starting it if needed",
 			Long:  "Attach to the agent's ptyd session in the sandbox. AGENT_ARGS only apply when the session is created.",
-			Args:  cobra.MinimumNArgs(1),
+			Args:  nameArgs(cobra.MinimumNArgs(1)),
 			RunE: func(cmd *cobra.Command, args []string) error {
 				agent, err := client.AgentCommand(cmd.Context(), args[0])
 				if err != nil {
@@ -144,7 +144,7 @@ func main() {
 		&cobra.Command{
 			Use:   "shell NAME",
 			Short: "Open a shell inside a sandbox",
-			Args:  cobra.ExactArgs(1),
+			Args:  nameArgs(cobra.ExactArgs(1)),
 			RunE: func(_ *cobra.Command, args []string) error {
 				return execve(client.ExecArgs(args[0], "bash"))
 			},
@@ -153,6 +153,16 @@ func main() {
 	if err := root.ExecuteContext(context.Background()); err != nil {
 		fmt.Fprintln(os.Stderr, "agentctl:", err)
 		os.Exit(1)
+	}
+}
+
+// nameArgs checks the arg count, then that the first arg is a valid sandbox name.
+func nameArgs(count cobra.PositionalArgs) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, args []string) error {
+		if err := count(cmd, args); err != nil {
+			return err
+		}
+		return sbx.CheckName(args[0])
 	}
 }
 

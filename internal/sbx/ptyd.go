@@ -40,6 +40,9 @@ var ptydInstalled sync.Map // sandbox name -> hash installed this run
 // EnsurePtyd installs agentctl-ptyd in the sandbox if it's missing or differs
 // from the embedded build. A running server keeps its old binary until it exits.
 func (c *Client) EnsurePtyd(ctx context.Context, name string) error {
+	if err := CheckName(name); err != nil {
+		return err
+	}
 	bin, err := fs.ReadFile(ptydbin, ptydFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return errors.New("agentctl-ptyd isn't built into this binary; run `make ptyd` and rebuild")
@@ -96,6 +99,9 @@ func WithConversation(command []string, id string) []string {
 }
 
 func (c *Client) KillPtydSession(ctx context.Context, name, session string) error {
+	if err := errors.Join(CheckName(name), CheckName(session)); err != nil {
+		return err
+	}
 	_, err := c.output(ctx, "exec", name, "sh", "-c", ptydScript, "sh", "kill", session)
 	return err
 }

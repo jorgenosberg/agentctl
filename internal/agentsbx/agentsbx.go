@@ -31,10 +31,10 @@ func New() *Client {
 }
 
 // Profiles lists the profiles agentsbx knows.
-func (c *Client) Profiles() ([]string, error) {
-	out, err := exec.Command(c.Bin, "profiles").Output()
+func (c *Client) Profiles(ctx context.Context) ([]string, error) {
+	out, err := c.output(ctx, "profiles")
 	if err != nil {
-		return nil, fmt.Errorf("%s profiles: %w", c.Bin, err)
+		return nil, err
 	}
 	return strings.Fields(string(out)), nil
 }

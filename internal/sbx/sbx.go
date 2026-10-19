@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"regexp"
 	"strings"
 )
 
@@ -20,8 +21,22 @@ func New() *Client {
 	return &Client{Bin: "sbx"}
 }
 
+var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// CheckName rejects sandbox and session names that sbx or a shell script
+// could read as a flag or a path.
+func CheckName(name string) error {
+	if !nameRe.MatchString(name) {
+		return fmt.Errorf("invalid name %q", name)
+	}
+	return nil
+}
+
 // Stop shuts the sandbox VM down, ending its ptyd sessions. sbx exec starts it again.
 func (c *Client) Stop(ctx context.Context, name string) error {
+	if err := CheckName(name); err != nil {
+		return err
+	}
 	_, err := c.output(ctx, "stop", name)
 	return err
 }
@@ -40,6 +55,9 @@ func (c *Client) output(ctx context.Context, args ...string) ([]byte, error) {
 // AgentCommand returns the command the sandbox's agent kit runs, e.g.
 // [claude --dangerously-skip-permissions].
 func (c *Client) AgentCommand(ctx context.Context, name string) ([]string, error) {
+	if err := CheckName(name); err != nil {
+		return nil, err
+	}
 	out, err := c.output(ctx, "inspect", "--json", name)
 	if err != nil {
 		return nil, err
@@ -92,16 +110,6 @@ func kitCommand(data []byte) ([]string, error) {
 	return append(kit.Sandbox.Entrypoint, kit.Sandbox.Command.Default...), nil
 }
 
-// RunArgs returns the argv that starts the sandbox's agent. Each call starts a
-// new agent process; use PtydArgs to reattach.
-func (c *Client) RunArgs(name string, agentArgs ...string) []string {
-	argv := []string{c.Bin, "run", "--name", name}
-	if len(agentArgs) > 0 {
-		argv = append(append(argv, "--"), agentArgs...)
-	}
-	return argv
-}
-
 // Replaces skills in $HOME/$1 with the tar on stdin. The manifest lists the
 // last sync, so skills disabled since then are removed too.
 const skillsScript = `set -e
@@ -121,6 +129,9 @@ printf '%s\n' "$@" > "$m"
 // the files belong to the sandbox user. sbx cp would leave them owned by the
 // host uid, which the agent can't replace. dir is relative to the sandbox $HOME.
 func (c *Client) InstallSkills(ctx context.Context, name, dir string, names []string, write func(io.Writer) error) error {
+	if err := CheckName(name); err != nil {
+		return err
+	}
 	pr, pw := io.Pipe()
 	werr := make(chan error, 1)
 	go func() {
