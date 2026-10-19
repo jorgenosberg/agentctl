@@ -8,8 +8,15 @@ import {BrowserOpenURL, ClipboardSetText} from '../wailsjs/runtime/runtime'
 import '@xterm/xterm/css/xterm.css'
 
 // ⌘-click, since a plain click goes to TUIs with mouse mode on. xterm's default uses window.open, which Wails ignores.
+// Only http(s): links come from programs in the sandbox, and other schemes can launch local apps.
 const openLink = (e: MouseEvent, uri: string) => {
-    if (e.metaKey) BrowserOpenURL(uri)
+    if (!e.metaKey) return
+    try {
+        const {protocol} = new URL(uri)
+        if (protocol === 'http:' || protocol === 'https:') BrowserOpenURL(uri)
+    } catch {
+        // not a URL
+    }
 }
 
 type Props = {
