@@ -1,5 +1,5 @@
 // Package shellenv copies PATH from the user's login shell. Apps launched from
-// Finder get a minimal PATH without Homebrew, mise, or op.
+// Finder get a minimal PATH without Homebrew and other user-installed tools.
 package shellenv
 
 import (

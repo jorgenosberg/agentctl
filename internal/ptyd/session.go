@@ -15,8 +15,7 @@ import (
 
 const scrollback = 256 << 10
 
-// Session is one program on a PTY. It knows nothing about sockets, so a
-// multiplexed transport can reuse it.
+// Session is one program on a PTY.
 type Session struct {
 	Name    string
 	Argv    []string
@@ -41,7 +40,7 @@ type Sub struct {
 }
 
 // Start runs argv on a new PTY. env is the client's environment; the terminal
-// variables are overridden since xterm.js is the real terminal.
+// variables are overridden since the client is an xterm-compatible terminal.
 func Start(name string, argv []string, cwd string, env []string, cols, rows uint16) (*Session, error) {
 	if len(argv) == 0 {
 		return nil, errors.New("ptyd: empty argv")

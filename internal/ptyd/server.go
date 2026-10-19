@@ -115,8 +115,7 @@ func (srv *Server) list() []Info {
 	return infos
 }
 
-// session returns the named session, starting it if it's missing or has
-// exited, like a tmux session that ends with its program.
+// session returns the named session, starting it if it's missing or has exited.
 func (srv *Server) session(req Request) (*Session, bool, error) {
 	srv.mu.Lock()
 	defer srv.mu.Unlock()

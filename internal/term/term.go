@@ -1,6 +1,6 @@
 // Package term runs PTY sessions and serves them to the UI over a local
-// WebSocket. Sessions outlive their WebSocket so agents keep running when a
-// tab is closed or the page reloads; reconnecting replays recent output.
+// WebSocket. Sessions outlive their WebSocket, so a page reload reconnects
+// and replays recent output.
 package term
 
 import (

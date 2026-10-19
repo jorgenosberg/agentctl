@@ -29,6 +29,8 @@ func SocketPath() (string, error) {
 
 // serverLock is held for the server's lifetime; a reference keeps the
 // finalizer from closing it.
+//
+//lint:ignore U1000 never read, only kept alive
 var serverLock *os.File
 
 // Listen creates the server socket, removing a stale one. It first waits for

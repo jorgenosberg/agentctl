@@ -52,7 +52,7 @@ type Group = {
     list: Workspace[]
 }
 
-// Per workspace, and per repo for workspaces.
+// Max tabs per workspace and max workspaces per repo.
 const LIMIT = 5
 
 const tabKey = (sandbox: string, session: string) => `${sandbox}/${session}`
