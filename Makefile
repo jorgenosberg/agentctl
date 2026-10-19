@@ -1,7 +1,7 @@
 BINDIR := bin
 WAILS  ?= $(shell command -v wails 2>/dev/null || echo $(shell go env GOPATH)/bin/wails)
 
-.PHONY: all cli app dev ptyd test vet clean
+.PHONY: all cli app dev ptyd check test vet clean
 
 all: cli app
 
@@ -24,8 +24,11 @@ app: ptyd
 dev: ptyd
 	$(WAILS) dev
 
+## check: run vet and tests (CI gate)
+check: vet test
+
 test:
-	go test ./...
+	go test -race -count=1 ./...
 
 vet:
 	go vet ./...
