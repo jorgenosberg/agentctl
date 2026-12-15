@@ -5,7 +5,7 @@ Desktop app and CLI for running AI agent sessions in [Docker Sandboxes](https://
 ## Requirements
 
 - macOS on Apple Silicon. The in-sandbox session daemon is built for linux/arm64, and the app uses macOS window and clipboard behavior.
-- Go 1.26+, Bun 1.4+
+- Go 1.26+. For the desktop app, use Node.js 26 LTS and npm 11.20+.
 - `sbx`, `agentsbx`, and `agentcfg` on your login shell's PATH, with at least one agentsbx profile set up
 - Wails v2 CLI: `go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0`
 
