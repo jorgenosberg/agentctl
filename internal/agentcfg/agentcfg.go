@@ -102,27 +102,26 @@ func (s Skills) Names() []string {
 func (s Skills) WriteTar(w io.Writer) error {
 	tw := tar.NewWriter(w)
 	for _, sk := range s.Skills {
-		root, err := filepath.EvalSymlinks(sk.Path)
+		root, err := os.OpenRoot(sk.Path)
 		if err != nil {
 			return err
 		}
-		err = filepath.WalkDir(root, func(path string, _ fs.DirEntry, err error) error {
+		err = fs.WalkDir(root.FS(), ".", func(path string, _ fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
-			fi, err := os.Stat(path)
+			fi, err := root.Stat(path)
 			if err != nil {
 				return err
 			}
 			if !fi.IsDir() && !fi.Mode().IsRegular() {
 				return nil
 			}
-			rel, _ := filepath.Rel(root, path)
 			h, err := tar.FileInfoHeader(fi, "")
 			if err != nil {
 				return err
 			}
-			h.Name = filepath.ToSlash(filepath.Join(sk.Name, rel))
+			h.Name = filepath.ToSlash(filepath.Join(sk.Name, path))
 			h.Uid, h.Gid, h.Uname, h.Gname = 0, 0, "", ""
 			if fi.IsDir() {
 				h.Name += "/"
@@ -131,7 +130,7 @@ func (s Skills) WriteTar(w io.Writer) error {
 			if err := tw.WriteHeader(h); err != nil {
 				return err
 			}
-			f, err := os.Open(path)
+			f, err := root.Open(path)
 			if err != nil {
 				return err
 			}
@@ -139,6 +138,7 @@ func (s Skills) WriteTar(w io.Writer) error {
 			_, err = io.Copy(tw, f)
 			return err
 		})
+		root.Close()
 		if err != nil {
 			return fmt.Errorf("skill %s: %w", sk.Name, err)
 		}

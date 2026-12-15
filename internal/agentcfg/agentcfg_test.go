@@ -63,3 +63,19 @@ func TestWriteTarFollowsSymlinks(t *testing.T) {
 		t.Fatalf("got %v, want %v", names, want)
 	}
 }
+
+func TestWriteTarRejectsExternalFile(t *testing.T) {
+	dir := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "private")
+	if err := os.WriteFile(outside, []byte("outside content"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	s := Skills{Skills: []Skill{{Name: "demo", Path: dir}}}
+	if err := s.WriteTar(&buf); err == nil || bytes.Contains(buf.Bytes(), []byte("outside content")) {
+		t.Fatal("expected sync to reject the external file")
+	}
+}
