@@ -68,7 +68,7 @@ export function TerminalView({url, active, theme, onExit}: Props) {
 
         let ws: WebSocket | null = null
         const enc = new TextEncoder()
-        const send = (data: string | Uint8Array) => {
+        const send = (data: string | Uint8Array<ArrayBuffer>) => {
             if (ws?.readyState === WebSocket.OPEN) ws.send(data)
         }
         const sendSize = () => send(JSON.stringify({type: 'resize', cols: term.cols, rows: term.rows}))
