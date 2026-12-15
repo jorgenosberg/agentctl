@@ -1,0 +1,52 @@
+@import './family.css';
+
+:root[data-theme] {
+  --sl-font: var(--family-sans);
+  --sl-font-mono: var(--family-mono);
+  --sl-line-height: 1.6;
+  --sl-text-body: 1rem;
+  --sl-color-bg: var(--family-bg);
+  --sl-color-bg-sidebar: var(--family-bg);
+  --sl-color-bg-nav: var(--family-bg);
+  --sl-color-white: var(--family-ink);
+  --sl-color-text: var(--family-ink);
+  --sl-color-accent: var(--family-accent);
+  --sl-color-text-accent: var(--family-accent);
+  --sl-color-bg-inline-code: var(--family-panel);
+  --sl-color-hairline-shade: var(--family-border);
+  --sl-nav-height: 3.5rem;
+}
+
+:root[data-has-hero] .sl-container { max-width: 64rem; margin-inline: auto; }
+:root[data-has-sidebar] { --sl-content-width: var(--family-measure); }
+:focus-visible { outline: 2px solid var(--family-accent); outline-offset: 2px; }
+.sidebar-content a[aria-current="page"] {
+  background: var(--family-accent);
+  color: var(--family-bg);
+}
+
+@media (max-width: 40rem) {
+  :root[data-theme] { --sl-nav-height: 6rem; }
+  [data-has-sidebar] .page > header.header { padding-inline-end: var(--sl-nav-pad-x); }
+  starlight-menu-button button { top: calc(4.25rem - var(--sl-menu-button-size) / 2); }
+}
+
+/* Hide the fake terminal titlebar (three dots) on untitled code blocks so
+   they read as plain rounded boxes, like the landing page install blocks. */
+.expressive-code .frame.is-terminal:not(:has(.title:not(:empty))) .header {
+  display: none;
+}
+.expressive-code .frame.is-terminal:not(:has(.title:not(:empty))) pre {
+  border-radius: 8px;
+}
+
+/* Flat prev/next pagination cards, like the landing page feature cards. */
+.pagination-links a {
+  box-shadow: none;
+}
+
+
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
