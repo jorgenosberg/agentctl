@@ -3,7 +3,7 @@ const base = import.meta.env.BASE_URL;
 ---
 <div class="intro">
   <div>
-    <h1 id="_top">Agentctl</h1>
+    <h1 id="_top">{Astro.locals.starlightRoute.entry.data.title}</h1>
     <p>Manage sandbox workspaces and reconnect to running agent sessions.</p>
     <div class="actions">
       <a href={base + 'getting-started/installation/'}>Installation</a>

@@ -6,7 +6,7 @@ description: Check the sandbox tools and build the desktop app or CLI on Apple S
 ## Dependency checklist
 
 - Use macOS on Apple Silicon. Both builds embed a Linux ARM64 session daemon. Linux is the guest, not a supported desktop host.
-- Install Docker Sandboxes (`sbx`) and [Agentsbx](https://github.com/jorgenosberg/agentsbx#requirements). Set up a [profile](https://github.com/jorgenosberg/agentsbx#profiles) called `demo` with a Git identity and a token command for a test repository you own. Limit the token to that repository.
+- Install Docker Sandboxes (`sbx`) and [Agentsbx](https://jorgenosberg.github.io/agentsbx/getting-started/installation/). Set up a [profile](https://jorgenosberg.github.io/agentsbx/getting-started/quick-start/#create-the-profile) called `demo` with a Git identity and a token command for a test repository you own. Limit the token to that repository.
 - Install [Agentcfg](https://jorgenosberg.github.io/agentcfg/getting-started/installation/) and [add a target](https://jorgenosberg.github.io/agentcfg/reference/cli/agentcfg_target_add/) named `claude` or `codex`. Enable the skills you want to copy.
 - Install Go 1.26 or later and Git. For the desktop app, also install Node.js 26 LTS, npm 11.20 or later and the Xcode command line tools.
 

@@ -18,6 +18,5 @@ In repository Settings, open Pages and select **GitHub Actions** as the source. 
 
 The baseline is Agentcfg `621575f80ac7afdd9ab7c4a85102ae5b7f14f8a4`. The local header and navigation also include work from its `docs/product-navigation` checkout. Keep the shared CSS and components local.
 
-- When https://jorgenosberg.github.io/agentsbx/ is live, replace the README destination in `src/components/ProductNav.astro` and update the profile links to the published guide.
 - Replace the text-only navigation and letter favicon when the approved flat marks arrive.
 - Check the landing page and Installation at 320, 768 and 1440 px in both themes. Test the skip link, mobile menu, search and theme selection across page changes. Check all product links again after publishing.
