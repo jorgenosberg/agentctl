@@ -21,3 +21,16 @@ import LanguageSelect from 'virtual:starlight/components/LanguageSelect';
     .bar { display: grid; grid-template-rows: 1fr 1fr; grid-template-columns: 100%; gap: 0; }
   }
 </style>
+
+<script>
+  const icon = document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
+  const root = document.documentElement;
+  if (icon) {
+    const updateIcon = () => {
+      const file = root.dataset.theme === 'dark' ? 'favicon-dark.svg' : 'favicon.svg';
+      icon.href = import.meta.env.BASE_URL + file;
+    };
+    updateIcon();
+    new MutationObserver(updateIcon).observe(root, { attributeFilter: ['data-theme'] });
+  }
+</script>

@@ -5,7 +5,7 @@ description: Choose a sandbox profile and copy enabled skills into a workspace.
 
 ## Choose the right tool
 
-- [Agentsbx profiles](https://github.com/jorgenosberg/agentsbx#profiles) define identity and token commands. Agentsbx can create and list sandboxes without the desktop app.
+- [Agentsbx profiles](https://jorgenosberg.github.io/agentsbx/getting-started/quick-start/#create-the-profile) define identity and token commands. Agentsbx can create and list sandboxes without the desktop app.
 - [Agentcfg](https://jorgenosberg.github.io/agentcfg/getting-started/quick-start/) manages local agent configurations without a sandbox. Its [targets](https://jorgenosberg.github.io/agentcfg/reference/cli/agentcfg_target_add/) decide which skills each agent receives.
 - Agentctl manages tabs and reconnects to sessions. Its CLI works without the desktop app. A skill copy failure can leave a usable agent session.
 

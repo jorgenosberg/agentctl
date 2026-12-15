@@ -15,7 +15,7 @@ Add missing binary directories to the login shell's PATH. Remove blocking prompt
 
 ## No profiles appear
 
-Run `agentsbx profiles`. Check that [both profile files](https://github.com/jorgenosberg/agentsbx#profiles) exist for the same name, such as `demo.env` and `demo.token-cmd` under `~/.agentsbx/profiles/`. Reopen **New workspace** (+).
+Run `agentsbx profiles`. Check that [both profile files](https://jorgenosberg.github.io/agentsbx/getting-started/quick-start/#create-the-profile) exist for the same name, such as `demo.env` and `demo.token-cmd` under `~/.agentsbx/profiles/`. Reopen **New workspace** (+).
 
 ## No skills for a named target
 

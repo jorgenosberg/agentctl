@@ -8,12 +8,14 @@ updates:
       go:
         patterns: ["*"]
 
-  - package-ecosystem: bun
-    directory: /frontend
+  - package-ecosystem: npm
+    directories: [/frontend, /docs]
+    cooldown:
+      default-days: 3
     schedule:
       interval: weekly
     groups:
-      frontend:
+      npm:
         patterns: ["*"]
         update-types: [minor, patch]
 

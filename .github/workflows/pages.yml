@@ -2,10 +2,10 @@ name: Documentation
 
 on:
   pull_request:
-    paths: ['docs/**', '.github/workflows/pages.yml']
+    paths: ['.nvmrc', 'docs/**', '.github/workflows/pages.yml']
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/pages.yml']
+    paths: ['.nvmrc', 'docs/**', '.github/workflows/pages.yml']
 
 permissions:
   contents: read
@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: docs/.nvmrc
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: docs/package-lock.json
       - run: npm ci --prefix docs
