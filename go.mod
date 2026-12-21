@@ -3,10 +3,10 @@ module github.com/jorgenosberg/agentctl
 go 1.26.0
 
 require (
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/creack/pty v1.1.24
 	github.com/spf13/cobra v1.10.2
-	github.com/wailsapp/wails/v2 v2.17.2
+	github.com/wailsapp/wails/v2 v2.17.3
 	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
 )
