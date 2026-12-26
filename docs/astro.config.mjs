@@ -28,6 +28,7 @@ export default defineConfig({
       components: {
         Header: './src/components/Header.astro',
         Hero: './src/components/Hero.astro',
+        Footer: './src/components/Footer.astro',
       },
       expressiveCode: {
         themes: ['min-dark', 'min-light'],
@@ -46,9 +47,6 @@ export default defineConfig({
             editorTabBarBackground: 'var(--family-panel)',
           },
         },
-      },
-      editLink: {
-        baseUrl: 'https://github.com/jorgenosberg/agentctl/edit/main/docs/',
       },
       sidebar: [
         { label: 'Getting started', items: ['getting-started/installation', 'getting-started/quick-start'] },

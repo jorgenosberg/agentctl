@@ -16,7 +16,8 @@ In repository Settings, open Pages and select **GitHub Actions** as the source. 
 
 ## Family handoff
 
-The baseline is Agentcfg `621575f80ac7afdd9ab7c4a85102ae5b7f14f8a4`. The local header and navigation also include work from its `docs/product-navigation` checkout. Keep the shared CSS and components local.
+The header, navigation, hero, footer and styles are [shared files listed in the Agentcfg docs README](https://github.com/jorgenosberg/agentcfg/blob/main/docs/README.md#shared-with-agentsbx-and-agentctl).
+Change them there first, then copy them here. They must stay identical.
 
 - Replace the text-only navigation and letter favicon when the approved flat marks arrive.
 - Check the landing page and Installation at 320, 768 and 1440 px in both themes. Test the skip link, mobile menu, search and theme selection across page changes. Check all product links again after publishing.

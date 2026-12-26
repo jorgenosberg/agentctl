@@ -1,66 +1,33 @@
 ---
+import HeroFigure from './HeroFigure.astro';
+
 const base = import.meta.env.BASE_URL;
+const { title, description } = Astro.locals.starlightRoute.entry.data;
 ---
-<div class="intro">
+<section class="hero">
   <div>
-    <h1 id="_top">{Astro.locals.starlightRoute.entry.data.title}</h1>
-    <p>Manage sandbox workspaces and reconnect to running agent sessions.</p>
+    <h1 id="_top">{title}</h1>
+    <p>{description}</p>
     <div class="actions">
-      <a href={base + 'getting-started/installation/'}>Installation</a>
-      <a href={base + 'getting-started/quick-start/'}>Quick start</a>
+      <a href={`${base}getting-started/installation/`}>Installation</a>
+      <a href={`${base}getting-started/quick-start/`}>Quick start</a>
     </div>
   </div>
-  <figure>
-    <div class="workspace">
-      <div class="tree">demo<br/>└ hello-world<br/><strong>docs/example</strong></div>
-      <div>
-        <div class="tabs">Claude <strong>Shell</strong></div>
-        <div class="output">$ git branch<br/><strong>*</strong> docs/example<br/>$ _</div>
-      </div>
-    </div>
-    <figcaption>Schematic of octocat/hello-world with two sessions.</figcaption>
-  </figure>
-</div>
-<section>
-  <h2>Work in a sandbox</h2>
-  <ol>
-    <li>Choose a profile, an agent and a repository you own. Each workspace gets its own clone.</li>
-    <li>Open a shell beside Claude or Codex to review changes.</li>
-    <li>Quit the app and leave the sandbox running. Reopen the workspace to reconnect.</li>
-  </ol>
-  <a href={base + 'reference/sessions/'}>Check what survives closing a tab or stopping a workspace</a>
+  <HeroFigure />
 </section>
-<section>
-  <h2>Related tools</h2>
-  <p>Agentsbx creates sandboxes. Agentcfg selects the skills to copy into them.</p>
-  <a href={base + 'guides/together/'}>Using the tools together</a>
-</section>
-<footer><a href="https://github.com/jorgenosberg/agentctl">Agentctl on GitHub</a></footer>
 <style>
+  .hero { display: grid; gap: 40px; align-items: start; padding-block: 40px 16px; }
+  .hero > * { min-width: 0; }
+  @media (min-width: 50rem) { .hero { grid-template-columns: 1fr 1fr; } }
+  h1 { font-size: clamp(2.5rem, 5vw, 4rem); line-height: 1.15; letter-spacing: -.04em; }
+  p { font-size: clamp(1.25rem, 2vw, 1.5rem); line-height: 1.4; margin-block: 16px 24px; }
+  .actions { display: flex; gap: 20px; align-items: center; font-weight: 600; }
   a { color: var(--family-accent); }
-  h1 { line-height: 1.15; }
-  .intro { display: grid; gap: 32px; align-items: center; padding: 40px 0; }
-  @media (min-width: 53rem) { .intro { grid-template-columns: 1fr 1fr; padding: 80px 0; } }
-  h1 { font-size: clamp(2.5rem, 5vw, 4rem); letter-spacing: -.04em; }
-  .intro p { font-size: 1.25rem; margin: 12px 0 24px; max-width: 34ch; }
-  .actions { display: flex; align-items: center; gap: 20px; }
-  .actions a:first-child { padding: 8px 16px; background: var(--family-accent); color: var(--family-bg); border-radius: var(--family-radius); text-decoration: none; }
-  .workspace {
-    display: grid;
-    grid-template-columns: 42% 1fr;
-    font: clamp(.75rem, 1.8vw, .9375rem)/1.8 var(--family-mono);
-    border: 1px solid var(--family-border);
+  a:first-child {
+    padding: 8px 16px;
     border-radius: var(--family-radius);
-    overflow: hidden;
+    background: var(--family-accent);
+    color: var(--family-bg);
+    text-decoration: none;
   }
-  .tree, .tabs { background: var(--family-panel); padding: 8px; }
-  .tree { border-right: 1px solid var(--family-border); }
-  strong { color: var(--family-accent); }
-  .tabs strong { margin-left: 12px; border-bottom: 2px solid; padding-bottom: 8px; }
-  .output { padding: 16px 8px 40px; }
-  figcaption { font-size: .875rem; color: var(--family-muted); margin-top: 8px; }
-  section, footer { border-top: 1px solid var(--family-border); padding: 28px 0; }
-  h2 { font-size: 1.5rem; }
-  ol, section p { margin: 12px 0; }
-  ol { padding-left: 24px; }
 </style>
