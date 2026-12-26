@@ -1,0 +1,27 @@
+<figure>
+  <div class="workspace">
+    <div class="tree">demo<br/>└ hello-world<br/><strong>docs/example</strong></div>
+    <div>
+      <div class="tabs">Claude <strong>Shell</strong></div>
+      <div class="output">$ git branch<br/><strong>*</strong> docs/example<br/>$ _</div>
+    </div>
+  </div>
+  <figcaption>Schematic of octocat/hello-world with two sessions.</figcaption>
+</figure>
+<style>
+  figure { margin: 0; }
+  .workspace {
+    display: grid;
+    grid-template-columns: 42% 1fr;
+    font: clamp(.75rem, 1.8vw, .9375rem)/1.8 var(--family-mono);
+    border: 1px solid var(--family-border);
+    border-radius: var(--family-radius);
+    overflow: hidden;
+  }
+  .tree, .tabs { background: var(--family-panel); padding: 8px; }
+  .tree { border-right: 1px solid var(--family-border); }
+  strong { color: var(--family-accent); }
+  .tabs strong { margin-left: 12px; border-bottom: 2px solid; padding-bottom: 8px; }
+  .output { padding: 16px 8px 40px; }
+  figcaption { font-size: .875rem; color: var(--family-muted); margin-top: 8px; }
+</style>
