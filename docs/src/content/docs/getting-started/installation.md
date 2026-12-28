@@ -29,10 +29,10 @@ cd agentctl
 
 ## Desktop app
 
-Install the Wails CLI and check the macOS build tools.
+Install the Wails CLI in the version `go.mod` uses, and check the macOS build tools.
 
 ```sh
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.3
+go install "github.com/wailsapp/wails/v2/cmd/wails@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v2)"
 "$(go env GOPATH)/bin/wails" doctor
 make app
 open build/bin/agentctl.app
