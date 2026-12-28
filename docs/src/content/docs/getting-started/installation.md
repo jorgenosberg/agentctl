@@ -32,7 +32,7 @@ cd agentctl
 Install the Wails CLI and check the macOS build tools.
 
 ```sh
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.0
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.3
 "$(go env GOPATH)/bin/wails" doctor
 make app
 open build/bin/agentctl.app
