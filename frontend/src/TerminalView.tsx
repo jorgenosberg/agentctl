@@ -1,9 +1,9 @@
-import {useEffect, useRef} from 'react'
-import {ITheme, Terminal} from '@xterm/xterm'
+import {ClipboardAddon, type ClipboardSelectionType} from '@xterm/addon-clipboard'
 import {FitAddon} from '@xterm/addon-fit'
-import {WebglAddon} from '@xterm/addon-webgl'
-import {ClipboardAddon, ClipboardSelectionType} from '@xterm/addon-clipboard'
 import {WebLinksAddon} from '@xterm/addon-web-links'
+import {WebglAddon} from '@xterm/addon-webgl'
+import {type ITheme, Terminal} from '@xterm/xterm'
+import {useEffect, useRef} from 'react'
 import {BrowserOpenURL, ClipboardSetText} from '../wailsjs/runtime/runtime'
 import '@xterm/xterm/css/xterm.css'
 
@@ -33,6 +33,7 @@ export function TerminalView({url, active, theme, onExit}: Props) {
     const onExitRef = useRef(onExit)
     onExitRef.current = onExit
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a theme change must not reconnect; the effect below applies it
     useEffect(() => {
         const el = ref.current!
         const term = new Terminal({
@@ -57,14 +58,16 @@ export function TerminalView({url, active, theme, onExit}: Props) {
         term.loadAddon(new WebLinksAddon(openLink))
         // OSC 52 from programs in the sandbox copies. Wails writes the clipboard from Go, since the web API needs a user gesture.
         // Reads are refused so the sandbox can't see the host clipboard.
-        term.loadAddon(new ClipboardAddon(undefined, {
-            readText: () => '',
-            writeText: (selection: ClipboardSelectionType, text: string) => {
-                // An empty selection ("52;;...") means the default, which xterm reports as ''.
-                const s = String(selection)
-                if (s === '' || s.includes('c') || s.includes('s')) ClipboardSetText(text).catch(() => {})
-            },
-        }))
+        term.loadAddon(
+            new ClipboardAddon(undefined, {
+                readText: () => '',
+                writeText: (selection: ClipboardSelectionType, text: string) => {
+                    // An empty selection ("52;;...") means the default, which xterm reports as ''.
+                    const s = String(selection)
+                    if (s === '' || s.includes('c') || s.includes('s')) ClipboardSetText(text).catch(() => {})
+                },
+            }),
+        )
 
         let ws: WebSocket | null = null
         const enc = new TextEncoder()
@@ -107,7 +110,7 @@ export function TerminalView({url, active, theme, onExit}: Props) {
         return () => {
             clearTimeout(connectTimer)
             ro.disconnect()
-            subs.forEach((s) => s.dispose())
+            for (const s of subs) s.dispose()
             ws?.close()
             term.dispose()
             fitRef.current = null
@@ -123,5 +126,5 @@ export function TerminalView({url, active, theme, onExit}: Props) {
         if (active) fitRef.current?.fit()
     }, [active])
 
-    return <div className="terminal-pane" ref={ref} style={{display: active ? 'block' : 'none'}}/>
+    return <div className="terminal-pane" ref={ref} style={{display: active ? 'block' : 'none'}} />
 }

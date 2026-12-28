@@ -1,0 +1,32 @@
+{
+    "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+    "vcs": {
+        "enabled": true,
+        "clientKind": "git",
+        "useIgnoreFile": true,
+        "root": ".."
+    },
+    "files": {
+        "ignoreUnknown": true,
+        "includes": ["src/**", "vite.config.ts", "!src/components/ui", "!**/*.css"]
+    },
+    "formatter": {
+        "indentStyle": "space",
+        "indentWidth": 4,
+        "lineWidth": 120,
+        "bracketSpacing": false
+    },
+    "linter": {
+        "rules": {
+            "preset": "recommended"
+        }
+    },
+    "javascript": {
+        "formatter": {
+            "quoteStyle": "single",
+            "jsxQuoteStyle": "double",
+            "semicolons": "asNeeded",
+            "arrowParentheses": "always"
+        }
+    }
+}

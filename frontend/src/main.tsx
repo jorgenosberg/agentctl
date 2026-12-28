@@ -2,9 +2,9 @@ import React from 'react'
 import {createRoot} from 'react-dom/client'
 import './index.css'
 import './style.css'
-import App from './App'
 import {TooltipProvider} from '@/components/ui/tooltip'
 import {WindowToggleMaximise} from '../wailsjs/runtime/runtime'
+import App from './App'
 
 // The hidden title bar means macOS never sees the double-click, and Wails' drag regions only handle drags.
 window.addEventListener('dblclick', (e) => {
@@ -19,7 +19,7 @@ const root = createRoot(container!)
 root.render(
     <React.StrictMode>
         <TooltipProvider delayDuration={400}>
-            <App/>
+            <App />
         </TooltipProvider>
-    </React.StrictMode>
+    </React.StrictMode>,
 )
