@@ -19,7 +19,7 @@ import {ContextMenu, ContextMenuContent, ContextMenuTrigger} from '@/components/
 import {DropdownMenu, DropdownMenuContent, DropdownMenuTrigger} from '@/components/ui/dropdown-menu'
 import {Kbd} from '@/components/ui/kbd'
 import {Tooltip, TooltipContent, TooltipTrigger} from '@/components/ui/tooltip'
-import {cn} from '@/lib/utils'
+import {cn, errorText} from '@/lib/utils'
 import {
     ArchiveWorkspace,
     CloseTerminal,
@@ -33,8 +33,10 @@ import {
     SaveLayout,
     StopWorkspace,
     SyncSkills,
-} from '../wailsjs/go/main/App'
-import {agentsbx, type main, state} from '../wailsjs/go/models'
+} from '../bindings/github.com/jorgenosberg/agentctl/app'
+import * as agentsbx from '../bindings/github.com/jorgenosberg/agentctl/internal/agentsbx'
+import * as state from '../bindings/github.com/jorgenosberg/agentctl/internal/state'
+import type {Terminal} from '../bindings/github.com/jorgenosberg/agentctl/models'
 import {Appearance} from './Appearance'
 import {type MenuItem, MenuItems} from './Menu'
 import {NewWorkspace} from './NewWorkspace'
@@ -134,7 +136,7 @@ export default function App() {
                 setLoaded(true)
                 setError(null)
             })
-            .catch((e) => setError(String(e)))
+            .catch((e) => setError(errorText(e)))
     }, [])
 
     useEffect(() => {
@@ -162,7 +164,7 @@ export default function App() {
                 setTabs(saved)
                 setActive(
                     Object.fromEntries(
-                        Object.entries(l.active ?? {}).map(([sb, session]) => [sb, tabKey(sb, session)]),
+                        Object.entries(l.active ?? {}).map(([sb, session]) => [sb, tabKey(sb, session ?? '')]),
                     ),
                 )
                 if (listed.has(l.selected)) setSelected(l.selected)
@@ -172,7 +174,7 @@ export default function App() {
                 }
             })
             .catch((e) => {
-                setError(`Restore tabs: ${e}`)
+                setError(`Restore tabs: ${errorText(e)}`)
                 setRestored(true)
             })
     }, [loaded])
@@ -197,10 +199,10 @@ export default function App() {
                 ),
                 selected: selected ?? '',
             }),
-        ).catch((e) => setError(`Save tabs: ${e}`))
+        ).catch((e) => setError(`Save tabs: ${errorText(e)}`))
     }, [restored, tabs, active, selected])
 
-    const attachTerm = (key: string, t: main.Terminal) =>
+    const attachTerm = (key: string, t: Terminal) =>
         setTabs((prev) => prev.map((p) => (p.key === key ? {...p, term: {id: t.id, url: t.url}} : p)))
 
     // Attaches restored tabs. Sessions that ended start again, and agents resume their conversation.
@@ -210,7 +212,7 @@ export default function App() {
             reopening.current.add(tab.key)
             ReopenTab(state.Tab.createFrom(tab))
                 .then((t) => attachTerm(tab.key, t))
-                .catch((e) => setError(String(e)))
+                .catch((e) => setError(errorText(e)))
                 .finally(() => reopening.current.delete(tab.key))
         }
     }
@@ -269,7 +271,7 @@ export default function App() {
                 main: kind === 'agent' && !fresh,
             })
         } catch (e) {
-            setError(String(e))
+            setError(errorText(e))
         }
     }
 
@@ -303,7 +305,7 @@ export default function App() {
                 kind: 'create',
             })
         } catch (e) {
-            setError(String(e))
+            setError(errorText(e))
         }
     }
 
@@ -313,7 +315,7 @@ export default function App() {
         refresh()
         const agent = pending[tab.sandbox]?.agent ?? ''
         // Before the agent starts, so it loads them. A failure shouldn't block the agent.
-        await SyncSkills(tab.sandbox, agent).catch((e) => setError(`Skills: ${e}`))
+        await SyncSkills(tab.sandbox, agent).catch((e) => setError(`Skills: ${errorText(e)}`))
         try {
             const t = await OpenAgent(tab.sandbox, false)
             if (tab.term) CloseTerminal(tab.term.id).catch(() => {})
@@ -335,7 +337,7 @@ export default function App() {
             )
             setActive((a) => (a[tab.sandbox] === tab.key ? {...a, [tab.sandbox]: key} : a))
         } catch (e) {
-            setError(String(e))
+            setError(errorText(e))
         } finally {
             setPending(({[tab.sandbox]: _, ...rest}) => rest)
         }
@@ -383,7 +385,7 @@ export default function App() {
                 setSelected((s) => (s === w.name ? null : s))
             }
         } catch (e) {
-            setError(String(e))
+            setError(errorText(e))
         } finally {
             setBusy(({[w.name]: _, ...rest}) => rest)
             refresh()

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/jorgenosberg/agentctl/internal/agentcfg"
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
@@ -45,14 +45,17 @@ type Terminal struct {
 	Session string `json:"session"` // ptyd session; empty for create terminals
 }
 
-func (a *App) startup(ctx context.Context) {
-	a.ctx = ctx
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	// Wails cancels ctx on quit, which would kill a running archive or skill copy halfway.
+	a.ctx = context.WithoutCancel(ctx)
 	a.terminals = map[string]attached{}
+	return nil
 }
 
-// shutdown only detaches, so ptyd sessions keep running for the next launch.
-func (a *App) shutdown(context.Context) {
+// ServiceShutdown only detaches, so ptyd sessions keep running for the next launch.
+func (a *App) ServiceShutdown() error {
 	a.terms.Shutdown()
+	return nil
 }
 
 func (a *App) LoadLayout() (state.Layout, error) {
@@ -77,18 +80,7 @@ func (a *App) StopWorkspace(name string) error {
 // ArchiveWorkspace asks for confirmation, then removes the sandbox, its clone,
 // and its GitHub secret. It returns false if the user cancelled.
 func (a *App) ArchiveWorkspace(name string) (bool, error) {
-	choice, err := runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{
-		Type:          runtime.WarningDialog,
-		Title:         "Archive " + name + "?",
-		Message:       "This deletes the sandbox, its clone of the repo, and its GitHub secret. Commits that aren't pushed are lost.",
-		Buttons:       []string{"Archive", "Cancel"},
-		DefaultButton: "Cancel",
-		CancelButton:  "Cancel",
-	})
-	if err != nil {
-		return false, err
-	}
-	if choice != "Archive" {
+	if !confirmArchive(name) {
 		return false, nil
 	}
 	a.detach(name)
@@ -100,6 +92,19 @@ func (a *App) ArchiveWorkspace(name string) (bool, error) {
 		return true, err
 	}
 	return true, nil
+}
+
+func confirmArchive(name string) bool {
+	// Buffered, since the click can arrive before Show returns.
+	confirmed := make(chan bool, 1)
+	dialog := application.Get().Dialog.Warning().
+		SetTitle("Archive " + name + "?").
+		SetMessage("This deletes the sandbox, its clone of the repo, and its GitHub secret. Commits that aren't pushed are lost.")
+	// macOS puts the last button on the right.
+	dialog.AddButton("Cancel").SetAsDefault().SetAsCancel().OnClick(func() { confirmed <- false })
+	dialog.AddButton("Archive").OnClick(func() { confirmed <- true })
+	dialog.Show()
+	return <-confirmed
 }
 
 // detach closes the sandbox's terminals without killing ptyd sessions, since

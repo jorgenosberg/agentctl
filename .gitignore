@@ -4,6 +4,5 @@ node_modules/
 frontend/dist/*
 !frontend/dist/.gitkeep
 .DS_Store
-frontend/package.json.md5
 internal/sbx/ptydbin/*
 !internal/sbx/ptydbin/.gitkeep

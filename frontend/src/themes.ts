@@ -1,6 +1,6 @@
+import {Window} from '@wailsio/runtime'
 import type {ITheme} from '@xterm/xterm'
 import {useEffect, useLayoutEffect, useState} from 'react'
-import {WindowSetBackgroundColour} from '../wailsjs/runtime/runtime'
 
 export type Appearance = 'light' | 'dark'
 
@@ -300,7 +300,7 @@ function apply(theme: Theme) {
     root.style.setProperty('color-scheme', theme.appearance)
     // Shown behind the webview while the window resizes.
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(ui.background.slice(i, i + 2), 16))
-    WindowSetBackgroundColour(r, g, b, 255)
+    Window.SetBackgroundColour(r, g, b, 255).catch(() => {})
 }
 
 const resolve = (settings: ThemeSettings, systemDark: boolean) => {

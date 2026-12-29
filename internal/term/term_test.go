@@ -70,11 +70,19 @@ func TestSessionOverWebSocket(t *testing.T) {
 		t.Fatal("dial with wrong token succeeded")
 	}
 
-	if _, _, err := websocket.Dial(ctx, m.URL(s.ID), originOpts("https://evil.example")); err == nil {
-		t.Fatal("dial from foreign origin succeeded")
+	for _, origin := range []string{"https://evil.example", "http://localhost:9245"} {
+		if _, _, err := websocket.Dial(ctx, m.URL(s.ID), originOpts(origin)); err == nil {
+			t.Fatalf("dial from foreign origin %s succeeded", origin)
+		}
 	}
 
-	conn, _, err := websocket.Dial(ctx, m.URL(s.ID), originOpts("wails://wails.localhost:34115"))
+	dev, _, err := websocket.Dial(ctx, m.URL(s.ID), originOpts("wails://localhost:9245"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dev.CloseNow()
+
+	conn, _, err := websocket.Dial(ctx, m.URL(s.ID), originOpts("wails://localhost"))
 	if err != nil {
 		t.Fatal(err)
 	}

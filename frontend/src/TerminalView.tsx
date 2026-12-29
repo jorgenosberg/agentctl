@@ -1,10 +1,10 @@
+import {Browser, Clipboard} from '@wailsio/runtime'
 import {ClipboardAddon, type ClipboardSelectionType} from '@xterm/addon-clipboard'
 import {FitAddon} from '@xterm/addon-fit'
 import {WebLinksAddon} from '@xterm/addon-web-links'
 import {WebglAddon} from '@xterm/addon-webgl'
 import {type ITheme, Terminal} from '@xterm/xterm'
 import {useEffect, useRef} from 'react'
-import {BrowserOpenURL, ClipboardSetText} from '../wailsjs/runtime/runtime'
 import '@xterm/xterm/css/xterm.css'
 
 // ⌘-click, since a plain click goes to TUIs with mouse mode on. xterm's default uses window.open, which Wails ignores.
@@ -13,7 +13,7 @@ const openLink = (e: MouseEvent, uri: string) => {
     if (!e.metaKey) return
     try {
         const {protocol} = new URL(uri)
-        if (protocol === 'http:' || protocol === 'https:') BrowserOpenURL(uri)
+        if (protocol === 'http:' || protocol === 'https:') Browser.OpenURL(uri).catch(() => {})
     } catch {
         // not a URL
     }
@@ -64,7 +64,7 @@ export function TerminalView({url, active, theme, onExit}: Props) {
                 writeText: (selection: ClipboardSelectionType, text: string) => {
                     // An empty selection ("52;;...") means the default, which xterm reports as ''.
                     const s = String(selection)
-                    if (s === '' || s.includes('c') || s.includes('s')) ClipboardSetText(text).catch(() => {})
+                    if (s === '' || s.includes('c') || s.includes('s')) Clipboard.SetText(text).catch(() => {})
                 },
             }),
         )

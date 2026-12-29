@@ -1,5 +1,10 @@
 /* Colors, fonts, and radii come from the theme in index.css. */
 
+/* No browser menu (Reload and so on) on right-click. Dev builds still show it. */
+:root {
+    --default-contextmenu: hide;
+}
+
 html, body, #root {
     height: 100%;
 }
