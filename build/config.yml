@@ -1,0 +1,19 @@
+# Read by `wails3 dev`. Vite reloads the frontend itself.
+version: '3'
+dev_mode:
+  root_path: .
+  log_level: warn
+  debounce: 1000
+  ignore:
+    dir: [.git, bin, build, docs, frontend, node_modules]
+    file: [.DS_Store, .gitignore, .gitkeep, "*_test.go"]
+    watched_extension: ["*.go"]
+    git_ignore: true
+  executes:
+    - cmd: make dev-build
+      type: blocking
+    - cmd: npm run dev --prefix frontend
+      type: background
+    - cmd: build/bin/agentctl-dev
+      type: primary
+      exit_policy: shutdown

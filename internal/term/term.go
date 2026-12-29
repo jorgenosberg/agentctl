@@ -111,9 +111,9 @@ func (m *Manager) serveWS(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// wails://wails in the built app, wails://wails.localhost:<port> in `wails dev`.
+	// wails://localhost in the built app, with the Vite port added in `wails3 dev`.
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		OriginPatterns: []string{"wails", "wails.localhost:*"},
+		OriginPatterns: []string{"wails://localhost", "wails://localhost:*"},
 	})
 	if err != nil {
 		log.Printf("term: accept %s (Origin %q): %v", s.ID, r.Header.Get("Origin"), err)

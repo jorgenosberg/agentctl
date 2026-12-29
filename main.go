@@ -1,16 +1,10 @@
 package main
 
 import (
-	"context"
 	"embed"
 	"log"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/menu"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
-	"github.com/wailsapp/wails/v2/pkg/options/mac"
-	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/jorgenosberg/agentctl/internal/agentcfg"
 	"github.com/jorgenosberg/agentctl/internal/agentsbx"
@@ -39,30 +33,33 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer store.Close()
-	app := &App{sbx: sbx.New(), agentsbx: agentsbx.New(), agentcfg: agentcfg.New(), terms: terms, state: store}
+	svc := &App{sbx: sbx.New(), agentsbx: agentsbx.New(), agentcfg: agentcfg.New(), terms: terms, state: store}
+
+	app := application.New(application.Options{
+		Name:     "agentctl",
+		Services: []application.Service{application.NewService(svc)},
+		Assets:   application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Mac:      application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		// Quitting on macOS exits the process without returning from Run, so a defer wouldn't run.
+		PostShutdown: func() { store.Close() },
+	})
 
 	// Without an Edit menu the macOS webview gets no Cmd+C/V/A.
-	appMenu := menu.NewMenu()
-	appMenu.Append(menu.AppMenu())
-	appMenu.Append(menu.EditMenu())
+	menu := app.NewMenu()
+	menu.AddRole(application.AppMenu)
+	menu.AddRole(application.EditMenu)
+	app.Menu.SetApplicationMenu(menu)
 
-	err = wails.Run(&options.App{
+	// Wails shows the window once the page has loaded, so launch doesn't flash the wrong colors.
+	app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "agentctl",
 		Width:            1280,
 		Height:           820,
-		AssetServer:      &assetserver.Options{Assets: assets},
-		Menu:             appMenu,
-		BackgroundColour: &options.RGBA{R: 0xf2, G: 0xe5, B: 0xbc, A: 255}, // Gruvbox Light Soft, from themes.ts
-		Mac:              &mac.Options{TitleBar: mac.TitleBarHidden()},
-		OnStartup:        app.startup,
-		OnShutdown:       app.shutdown,
-		Bind:             []any{app},
-		// Shown once the frontend has applied the saved theme, so launch doesn't flash the wrong colors.
-		StartHidden: true,
-		OnDomReady:  func(ctx context.Context) { runtime.WindowShow(ctx) },
+		BackgroundColour: application.NewRGB(0xf2, 0xe5, 0xbc), // Gruvbox Light Soft, from themes.ts
+		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHidden},
 	})
-	if err != nil {
+
+	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
 }

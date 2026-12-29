@@ -4,12 +4,13 @@ import {Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, Di
 import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
-import {WorkspaceOptions} from '../wailsjs/go/main/App'
-import {agentsbx} from '../wailsjs/go/models'
+import {errorText} from '@/lib/utils'
+import {WorkspaceOptions} from '../bindings/github.com/jorgenosberg/agentctl/app'
+import {Spec} from '../bindings/github.com/jorgenosberg/agentctl/internal/agentsbx'
 
 type Props = {
     initial: {profile: string; repo: string}
-    onCreate: (spec: agentsbx.Spec) => void
+    onCreate: (spec: Spec) => void
     onCancel: () => void
 }
 
@@ -34,14 +35,14 @@ export function NewWorkspace({initial, onCreate, onCancel}: Props) {
                 setAgents(o.agents ?? [])
                 setSpec((s) => ({...s, profile: s.profile || o.profiles?.[0] || '', agent: o.agents?.[0] ?? ''}))
             })
-            .catch((e) => setError(String(e)))
+            .catch((e) => setError(errorText(e)))
     }, [])
 
     const set = (key: keyof typeof spec) => (value: string) => setSpec((s) => ({...s, [key]: value.trim()}))
 
     const submit = (e: FormEvent) => {
         e.preventDefault()
-        onCreate(agentsbx.Spec.createFrom(spec))
+        onCreate(Spec.createFrom(spec))
     }
 
     const choice = (key: 'profile' | 'agent', label: string, options: string[]) => (
